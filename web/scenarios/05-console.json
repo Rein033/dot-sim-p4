@@ -1,0 +1,9 @@
+{
+  "name": "Console",
+  "description": "Ask kodeOS over its console what it runs and how its network is.",
+  "steps": [
+    {"console": "boot_info"}, {"expect_console": ">\\|running=", "timeout_s": 10},
+    {"console": "wifi_info"}, {"expect_console": ">\\|wifi=", "timeout_s": 10},
+    {"console": "help"}, {"expect_console": ">ok", "timeout_s": 10}
+  ]
+}

@@ -17,6 +17,8 @@ Kode - Emu voegt eromheen toe:
 - één commando dat alles installeert op **Linux, macOS of Windows**, met een dienst die vanzelf start;
 - een pagina met de Dot, knoppen **Boot** en **Turn off**, en de **app-catalogus van apps.kode.diy**: zoeken en met
   één klik een app op de Dot zetten;
+- **test-scenario's**: stappen (knoppen, tikken, console, batterij, beweging, SD, apps) die op de Dot worden
+  afgespeeld, met een oordeel per stap en screenshots; zie [Test scenarios](README.md#test-scenarios);
 - je eigen `kode-sdk`-app: *⚙ Settings* → *Install app (.bin)* op de Dot.
 
 > Een communityproject, gebouwd op Kode's eigen [kode-emu](https://github.com/kodediy/kode-emu).

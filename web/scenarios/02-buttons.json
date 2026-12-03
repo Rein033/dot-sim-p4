@@ -1,0 +1,90 @@
+{
+  "name": "Every button",
+  "description": "Hold the two round buttons (kodeOS logs them), then press the d-pad in the launcher and check the screen answers each press.",
+  "steps": [
+    {
+      "button": "top",
+      "hold_ms": 700
+    },
+    {
+      "expect_console": "kaos\\.buttons top held",
+      "timeout_s": 5
+    },
+    {
+      "button": "bottom",
+      "hold_ms": 700
+    },
+    {
+      "expect_console": "kaos\\.buttons bottom held",
+      "timeout_s": 5
+    },
+    {
+      "wait": 1
+    },
+    {
+      "screenshot": "start"
+    },
+    {
+      "button": "top",
+      "hold_ms": 120
+    },
+    {
+      "expect_screen_change": true,
+      "timeout_s": 4
+    },
+    {
+      "wait": 1
+    },
+    {
+      "screenshot": "after-top"
+    },
+    {
+      "button": "right",
+      "hold_ms": 120
+    },
+    {
+      "expect_screen_change": true,
+      "timeout_s": 4
+    },
+    {
+      "button": "down",
+      "hold_ms": 120
+    },
+    {
+      "expect_screen_change": true,
+      "timeout_s": 4
+    },
+    {
+      "button": "left",
+      "hold_ms": 120
+    },
+    {
+      "expect_screen_change": true,
+      "timeout_s": 4
+    },
+    {
+      "button": "up",
+      "hold_ms": 120
+    },
+    {
+      "expect_screen_change": true,
+      "timeout_s": 4
+    },
+    {
+      "wait": 1
+    },
+    {
+      "screenshot": "after-pad"
+    },
+    {
+      "button": "bottom",
+      "hold_ms": 120
+    },
+    {
+      "wait": 2
+    },
+    {
+      "screenshot": "back"
+    }
+  ]
+}

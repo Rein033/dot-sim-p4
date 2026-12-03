@@ -1,0 +1,31 @@
+{
+  "name": "Boot check",
+  "description": "Switch the Dot off and on (both chips) and check kodeOS comes up: the first frame, the C5's radio, Bluetooth and Wi-Fi.",
+  "steps": [
+    {
+      "power_cycle": true
+    },
+    {
+      "expect_console": "kgui first frame",
+      "timeout_s": 30
+    },
+    {
+      "expect_console": "kdrv.radio link up",
+      "timeout_s": 30
+    },
+    {
+      "expect_console": "BLE up",
+      "timeout_s": 30
+    },
+    {
+      "expect_console": "joined '.*' as",
+      "timeout_s": 30
+    },
+    {
+      "wait": 3
+    },
+    {
+      "screenshot": "after-boot"
+    }
+  ]
+}

@@ -1,0 +1,11 @@
+{
+  "name": "Motion",
+  "description": "Tilt the Dot, turn it face down, shake it and bring a magnet near; screenshots along the way.",
+  "steps": [
+    {"pose": {"pitch": 45, "roll": 0, "heading": 90}}, {"wait": 2}, {"screenshot": "tilted"},
+    {"pose": {"pitch": 180, "roll": 0, "heading": 0}}, {"wait": 2}, {"screenshot": "face-down"},
+    {"pose": {"pitch": 0, "roll": 0, "heading": 0}}, {"shake": true}, {"wait": 2}, {"screenshot": "shaken"},
+    {"pose": {"pitch": 0, "roll": 0, "heading": 0, "magnet": 20}}, {"wait": 2},
+    {"pose": {"pitch": 0, "roll": 0, "heading": 0}}
+  ]
+}

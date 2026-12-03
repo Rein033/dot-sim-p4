@@ -1,0 +1,33 @@
+{
+  "name": "Low battery",
+  "description": "Unplug the cable at 4 % and boot: kodeOS warns the cell is critical. Then plug it in again.",
+  "steps": [
+    {
+      "battery": 4,
+      "usb": false
+    },
+    {
+      "power_cycle": true
+    },
+    {
+      "expect_console": "cell is critical",
+      "timeout_s": 20
+    },
+    {
+      "wait": 2
+    },
+    {
+      "screenshot": "critical"
+    },
+    {
+      "battery": 80,
+      "usb": true
+    },
+    {
+      "wait": 6
+    },
+    {
+      "screenshot": "charging"
+    }
+  ]
+}

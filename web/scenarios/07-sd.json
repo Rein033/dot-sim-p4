@@ -1,0 +1,11 @@
+{
+  "name": "SD card out and in",
+  "description": "Take the microSD out (the emulator restarts the Dot to change the slot), check kodeOS boots without it, then put it back.",
+  "steps": [
+    {"sd": false},
+    {"expect_console": "kgui first frame", "timeout_s": 30},
+    {"screenshot": "no-card"},
+    {"sd": true},
+    {"expect_console": "kgui first frame", "timeout_s": 30}
+  ]
+}

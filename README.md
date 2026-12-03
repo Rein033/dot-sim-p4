@@ -17,6 +17,7 @@ Kode - Emu adds the part around it:
 - one command to install everything on **Linux, macOS or Windows**, with a service that starts by itself;
 - a page with the Dot, a **Boot** and **Turn off** button, and the **app catalogue of apps.kode.diy**: search it and
   install an app on the Dot in one click;
+- **test scenarios**: steps played on the Dot with a verdict per step and screenshots;
 - your own `kode-sdk` app: *⚙ Settings* → *Install app (.bin)* on the Dot.
 
 > A community project, built on Kode's own [kode-emu](https://github.com/kodediy/kode-emu).
@@ -156,6 +157,56 @@ is the sandbox, so bubblewrap is off.
 - Nothing is kept: every boot starts from a fresh kodeOS.
 
 There is one Dot: open the page on another device and you see the same Dot.
+
+## Test scenarios
+
+The **Scenarios** tab plays a list of steps on the running Dot and checks each one, with screenshots. It comes with
+seven scenarios (boot check, every button, low battery, motion, the console, installing an app, the SD card) and takes
+your own as JSON. The format is that of `kode-emu review`, so a scenario works in both, with a few more steps for what
+the page can do to a Dot:
+
+```json
+{
+  "name": "My app starts",
+  "forbid": ["E \\(\\d+\\) myapp"],
+  "steps": [
+    {"install": "level"},
+    {"expect_console": "adopted from the mailbox", "timeout_s": 60},
+    {"button": "top", "hold_ms": 120},
+    {"expect_screen_change": true, "timeout_s": 4},
+    {"tap": [205, 250]},
+    {"wait": 2},
+    {"screenshot": "after-tap"}
+  ]
+}
+```
+
+| Step | What it does |
+| --- | --- |
+| `{"button": "top", "hold_ms": 150}` | `top`, `bottom`, `up`, `down`, `left`, `right`; `"buttons": [...]` presses several at once |
+| `{"tap": [x, y]}`, `{"swipe": [x0, y0, x1, y1], "ms": 300}` | On the 410×502 screen |
+| `{"console": "boot_info"}` | A line to kodeOS's console |
+| `{"expect_console": "regex", "timeout_s": 30}` | A console line since the last action matches |
+| `{"expect_screen_change": true, "timeout_s": 5}` | The screen changed since the last action |
+| `{"screenshot": "name"}` | Saved with the run, shown in the tab |
+| `{"wait": 2}` | Seconds on the Dot's own clock |
+| `{"battery": 4, "usb": false}` | The cell's charge and the cable |
+| `{"pose": {"pitch": 45, "roll": 0, "heading": 90, "magnet": 20}}`, `{"shake": true}` | The IMU and the compass |
+| `{"sd": false}` | The microSD out or in (kode-emu restarts the Dot to change it) |
+| `{"power_cycle": true}` | Off and on: both chips, a cold boot |
+| `{"reset": true}` | The board's reset (BOT+LEFT): the P4 only |
+| `{"install": "level"}` | An app from apps.kode.diy, by slug or id |
+
+A run fails at the first step that fails, on a crash in the console (a panic, an abort, a failed assert, a watchdog),
+or on a line that matches one of `forbid`. Times are the Dot's own, which runs at about half speed, so a scenario
+means the same on a fast and a slow machine.
+
+Known in kode-emu 0.4.0: after `reset` (or the page's Reset, or BOT+LEFT) the C5 does not come back, so Wi-Fi and
+Bluetooth stay down until a `power_cycle`.
+
+The same through the API, for scripts: `GET /p4/api/scenarios` lists the presets, `POST /p4/api/scenario/<dot>`
+with the JSON starts a run, `GET /p4/api/scenario/<dot>/<run>` answers its steps and verdict, and
+`GET /p4/api/scenario/<dot>/<run>/shot/<name>.png` a screenshot. `<dot>` is what `POST /p4/api/start` answers.
 
 ## Settings
 

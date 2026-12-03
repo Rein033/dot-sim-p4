@@ -1,0 +1,10 @@
+{
+  "name": "Install an app",
+  "description": "Install Level from apps.kode.diy and check kodeOS takes it in.",
+  "steps": [
+    {"install": "level"},
+    {"expect_console": "adopted from the mailbox", "timeout_s": 60},
+    {"wait": 3},
+    {"screenshot": "after-install"}
+  ]
+}

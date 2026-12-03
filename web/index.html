@@ -100,6 +100,29 @@
   .about ul { padding-left: 18px; margin: 4px 0; }
   .about code { font-size: 13px; background: var(--soft); padding: 1px 5px; border-radius: 5px; }
 
+  .scen { overflow-y: auto; padding: 8px 18px 16px; }
+  .scen > p { font-size: 14.5px; color: var(--muted2); margin: 4px 0 10px; }
+  .preset { display: flex; gap: 10px; align-items: center; padding: 9px 10px; border-radius: 12px; }
+  .preset:hover { background: var(--soft); }
+  .preset .meta small { white-space: normal; }
+  details.custom { margin: 10px 0 4px; font-size: 14px; }
+  details.custom summary { cursor: pointer; font-weight: 600; color: var(--muted2); }
+  details.custom textarea { width: 100%; height: 170px; margin-top: 8px; font: 12px/1.4 ui-monospace, Menlo, monospace; border: 1px solid var(--line); border-radius: 10px; padding: 8px; background: #fff; color: var(--text); resize: vertical; }
+  .result { margin: 4px 0 12px; border: 1px solid var(--line); border-radius: 12px; padding: 10px 12px; background: #fff; }
+  .result:empty { display: none; }
+  .result h3 { display: flex; align-items: center; gap: 8px; font-size: 16px; margin: 0 0 6px; }
+  .tag { font-size: 12px; font-weight: 600; border-radius: 99px; padding: 2px 9px; background: var(--soft); color: var(--muted2); }
+  .tag.passed { background: rgba(46,157,91,.15); color: var(--green); }
+  .tag.failed, .tag.error { background: rgba(200,64,44,.14); color: var(--red); }
+  .tag.running { background: rgba(255,172,0,.2); color: var(--text); }
+  ol.steps { list-style: none; padding: 0; margin: 0; font-size: 13.5px; }
+  ol.steps li { display: grid; grid-template-columns: 20px 1fr; gap: 6px; padding: 3px 0; }
+  ol.steps li .d { color: var(--muted); font-size: 12.5px; overflow-wrap: anywhere; }
+  ol.steps li.bad .d { color: var(--red); }
+  .shots { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; margin-top: 10px; }
+  .shots a { display: block; text-decoration: none; font-size: 12px; color: var(--muted2); text-align: center; }
+  .shots img { width: 100%; border-radius: 10px; background: #000; display: block; margin-bottom: 3px; }
+  pre.tail { font-size: 11.5px; background: #191919; color: #ddd; border-radius: 10px; padding: 8px; max-height: 160px; overflow: auto; white-space: pre-wrap; }
   a { color: var(--text); text-decoration-color: var(--blue); text-underline-offset: 3px; }
   footer { color: var(--muted); font-size: 13px; padding: 0 28px 28px; max-width: 1480px; margin: 0 auto; }
 
@@ -157,6 +180,7 @@
   <aside>
     <div class="tabs" role="tablist">
       <button role="tab" id="tab-apps" aria-selected="true" aria-controls="pane-apps">Apps</button>
+      <button role="tab" id="tab-scen" aria-selected="false" aria-controls="pane-scen">Scenarios</button>
       <button role="tab" id="tab-about" aria-selected="false" aria-controls="pane-about">About</button>
     </div>
 
@@ -177,6 +201,17 @@
       <p class="note" id="snote" role="status"></p>
       <ul class="apps" id="apps"></ul>
       <div class="moreline"><button class="more" id="more" hidden>More apps</button></div>
+    </div>
+
+    <div class="pane scen" id="pane-scen" role="tabpanel" aria-labelledby="tab-scen">
+      <p>Test scenarios: steps played on the Dot (buttons, touch, the console, the battery, motion, the SD card, apps) with a verdict per step and screenshots. Times are the Dot's own.</p>
+      <div class="result" id="scenres" aria-live="polite"></div>
+      <div id="presets"></div>
+      <details class="custom">
+        <summary>Your own scenario (JSON)</summary>
+        <textarea id="scenjson" spellcheck="false"></textarea>
+        <button class="inst" id="scenrun" style="margin-top:6px">Run</button>
+      </details>
     </div>
 
     <div class="pane about" id="pane-about" role="tabpanel" aria-labelledby="tab-about">
@@ -414,6 +449,98 @@ for (const t of document.querySelectorAll('.tabs button')) t.onclick = () => {
 $('more').onclick = () => loadApps(true);
 loadApps();
 setInterval(storeButtons, 1500);
+
+// ---------- Test scenarios ----------
+let scenPoll = null, scenRun = null;
+const SCEN_EXAMPLE = {
+  name: "My scenario",
+  steps: [
+    { button: "top", hold_ms: 120 }, { expect_screen_change: true, timeout_s: 4 },
+    { console: "boot_info" }, { expect_console: ">\\|running=", timeout_s: 10 },
+    { tap: [205, 250] }, { wait: 2 }, { screenshot: "after-tap" }
+  ]
+};
+$('scenjson').value = JSON.stringify(SCEN_EXAMPLE, null, 2);
+function stepLabel(st) {
+  const k = Object.keys(st)[0];
+  if (st.button || st.buttons) return `Press ${(st.buttons || [st.button]).join(' + ')}${st.hold_ms ? ` for ${st.hold_ms} ms` : ''}`;
+  if (st.tap) return `Tap at ${st.tap.join(', ')}`;
+  if (st.swipe) return 'Swipe';
+  if ('console' in st) return `Console: ${st.console}`;
+  if ('expect_console' in st) return `Expect /${st.expect_console}/`;
+  if ('expect_screen_change' in st) return 'Expect the screen to change';
+  if ('screenshot' in st) return `Screenshot ${st.screenshot}`;
+  if ('battery' in st) return `Battery ${st.battery} %${st.usb === false ? ', no cable' : ''}`;
+  if (st.pose) return 'Pose the Dot';
+  if (st.shake) return 'Shake';
+  if ('sd' in st) return st.sd ? 'SD card in' : 'SD card out';
+  if (st.power_cycle) return 'Off and on';
+  if (st.reset) return 'Reset';
+  if (st.install) return `Install ${st.install}`;
+  if ('wait' in st) return `Wait ${st.wait} s`;
+  if (st.check) return 'Console check';
+  return k || 'Step';
+}
+function scenButtons() {
+  for (const b of document.querySelectorAll('#pane-scen button.inst')) b.disabled = !sid || (scenRun && scenRun.status === 'running');
+}
+async function loadPresets() {
+  try {
+    const j = await (await fetch('/p4/api/scenarios')).json();
+    $('presets').innerHTML = '';
+    for (const p of j.presets) {
+      const d = document.createElement('div');
+      d.className = 'preset';
+      d.innerHTML = `<div class="meta"><b>${esc(p.name)}</b><small>${esc(p.description)}</small></div><button class="inst">Run</button>`;
+      d.querySelector('button').onclick = () => runScenario(p.scenario);
+      $('presets').append(d);
+    }
+    scenButtons();
+  } catch { $('presets').textContent = 'Could not load the scenarios.'; }
+}
+function showRun(r) {
+  scenRun = r;
+  const icon = st => st.ok === true ? '✓' : st.ok === false ? '✗' : '…';
+  const shots = r.steps.filter(st => st.shot);
+  $('scenres').innerHTML = `<h3>${esc(r.name)} <span class="tag ${esc(r.status)}">${esc(r.status)}</span>
+      <span style="flex:1"></span><small style="font-weight:400;color:var(--muted)">${r.steps.filter(x => x.ok).length}/${r.total} · ${r.seconds} s</small>
+      ${r.status === 'running' ? '<button class="more" id="scenstop" style="width:auto;padding:3px 12px">Stop</button>' : ''}</h3>
+    <ol class="steps">${r.steps.map(st => `<li class="${st.ok === false ? 'bad' : ''}"><span>${icon(st)}</span><span>${esc(stepLabel(st.step))}${st.ok === false || ['expect_console', 'expect_screen_change', 'install', 'check'].some(k => k in st.step) ? `<div class="d">${esc(st.detail || '')}</div>` : ''}</span></li>`).join('')}</ol>
+    ${shots.length ? `<div class="shots">${shots.map(st => { const u = `/p4/api/scenario/${sid}/${r.id}/shot/${encodeURIComponent(st.shot)}?t=${st.t_s}`;
+        return `<a href="${u}" target="_blank" rel="noopener"><img src="${u}" alt="">${esc(st.step.screenshot)}</a>`; }).join('')}</div>` : ''}
+    ${r.console_tail && r.console_tail.length ? `<pre class="tail">${esc(r.console_tail.slice(-15).join('\n'))}</pre>` : ''}`;
+  const stop = $('scenstop');
+  if (stop) stop.onclick = () => fetch(`/p4/api/scenario/${sid}/${r.id}/stop`, { method: 'POST' });
+  scenButtons();
+}
+async function runScenario(sc) {
+  if (!sid) return;
+  clearInterval(scenPoll);
+  const r = await fetch(`/p4/api/scenario/${sid}`, { method: 'POST', body: JSON.stringify(sc), headers: { 'Content-Type': 'application/json' } });
+  const j = await r.json();
+  if (!r.ok) { $('scenres').innerHTML = `<h3>Could not run it <span class="tag failed">error</span></h3><p class="d" style="font-size:13.5px">${esc(j.error)}</p>`; return; }
+  showRun(j);
+  $('pane-scen').scrollTo({ top: 0, behavior: 'smooth' });
+  const id = j.id;
+  scenPoll = setInterval(async () => {
+    if (!sid) return clearInterval(scenPoll);
+    try {
+      const k = await (await fetch(`/p4/api/scenario/${sid}/${id}`)).json();
+      if (k.error) return clearInterval(scenPoll);
+      showRun(k);
+      if (k.status !== 'running') clearInterval(scenPoll);
+    } catch {}
+  }, 1000);
+}
+$('scenrun').onclick = () => {
+  let sc;
+  try { sc = JSON.parse($('scenjson').value); } catch (e) {
+    $('scenres').innerHTML = `<h3>Not valid JSON <span class="tag failed">error</span></h3><p style="font-size:13.5px">${esc(e.message)}</p>`; return;
+  }
+  runScenario(sc);
+};
+loadPresets();
+setInterval(scenButtons, 1500);
 </script>
 </body>
 </html>

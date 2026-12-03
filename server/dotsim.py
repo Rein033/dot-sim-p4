@@ -29,6 +29,8 @@ from pathlib import Path
 import aiohttp
 from aiohttp import web
 
+import scenarios
+
 ROOT = Path(os.environ.get("DOTSIM_ROOT", "/opt/dot-sim"))
 STATIC = Path(os.environ.get("DOTSIM_WEB", Path(__file__).resolve().parent.parent / "web"))
 RUN = ROOT / "run"
@@ -70,6 +72,7 @@ class Session:
         self.ended = False
         self.installing = None  # name of the app kodeOS is taking in from the mailbox, or None
         self.install_task = None
+        self.runs = {}  # id -> scenarios.Run
 
     def info(self):
         up = int(time.monotonic() - self.started)
@@ -171,6 +174,9 @@ async def end(s: Session, why: str):
         return
     s.ended = True
     sessions.pop(s.id, None)
+    for run in s.runs.values():
+        if run.task and not run.task.done():
+            run.task.cancel()
     if s.proc and s.proc.returncode is None:
         try:
             os.killpg(s.proc.pid, signal.SIGTERM)
@@ -348,6 +354,53 @@ async def api_store(request):
     return web.json_response(out)
 
 
+UUID = re.compile(r"[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}")
+
+
+async def install_app(s, ref):
+    """An app from apps.kode.diy (its id, or its slug) onto the Dot through the mailbox: (http status, answer)."""
+    try:
+        async with aiohttp.ClientSession() as http:
+            if not UUID.fullmatch(ref):
+                if not re.fullmatch(r"[A-Za-z0-9_.-]{1,80}", ref):
+                    return 400, {"ok": False, "error": "an app is its id or its slug"}
+                async with http.get(f"{STORE_API}/apps", params={"search": ref, "limit": "24"},
+                                    timeout=aiohttp.ClientTimeout(total=15)) as r:
+                    found = [x for x in (await r.json()).get("apps", [])
+                             if ref.lower() in ((x.get("slug") or "").lower(), (x.get("name") or "").lower())]
+                if not found:
+                    return 404, {"ok": False, "error": f"no app '{ref}' on apps.kode.diy"}
+                ref = found[0]["id"]
+            async with http.get(f"{STORE_API}/apps/{ref}", timeout=aiohttp.ClientTimeout(total=15)) as r:
+                if r.status != 200:
+                    return 502, {"ok": False, "error": f"apps.kode.diy answered {r.status}"}
+                a = await r.json()
+            a = a.get("app", a)
+            if a.get("installKind") != "kodeos-app":
+                return 400, {"ok": False, "error": "this one is a full firmware, not a kodeOS app"}
+            url = a.get("url") or ""
+            if not url.startswith(f"https://{STORE_CDN_HOST}/"):
+                return 502, {"ok": False, "error": "unexpected download address"}
+            async with http.get(url, timeout=aiohttp.ClientTimeout(total=120)) as r:
+                if r.status != 200:
+                    return 502, {"ok": False, "error": f"download answered {r.status}"}
+                data = bytearray()
+                async for chunk in r.content.iter_chunked(65536):
+                    data += chunk
+                    if len(data) > MAX_UPLOAD:
+                        return 413, {"ok": False, "error": "too big"}
+            async with http.post(f"http://127.0.0.1:{s.port}/api/mailbox", data=bytes(data),
+                                 headers={"Content-Type": "application/octet-stream"},
+                                 timeout=aiohttp.ClientTimeout(total=120)) as r:
+                res = await r.json(content_type=None)
+    except (aiohttp.ClientError, asyncio.TimeoutError, ValueError) as e:
+        return 502, {"ok": False, "error": f"{e.__class__.__name__}"}
+    print(f"session {s.id[:6]}: store install {a.get('slug') or ref} ({len(data)} B): {res}", flush=True)
+    if res.get("ok") and not s.installing:
+        install_started(s, a.get("name"))
+    return 200, {**res, "name": a.get("name"), "version": a.get("version")}
+
+
 async def api_store_install(request):
     s = sessions.get(request.match_info["id"])
     if not s or not s.ready:
@@ -355,38 +408,84 @@ async def api_store_install(request):
     if (busy := install_busy(s)) is not None:
         return busy
     app_id = request.match_info["app"]
-    if not re.fullmatch(r"[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}", app_id):
+    if not UUID.fullmatch(app_id):
         return web.json_response({"ok": False, "error": "bad app id"}, status=400)
+    status, body = await install_app(s, app_id)
+    return web.json_response(body, status=status)
+
+
+# ---------- Test scenarios ----------
+# A scenario plays steps on the Dot over kode-emu's own WebSocket, as a page does (server/scenarios.py).
+
+SCENARIOS = STATIC / "scenarios"
+MAX_SCENARIO = 64 * 1024
+
+
+async def api_scenarios(request):
+    return web.json_response({"presets": scenarios.presets(SCENARIOS)})
+
+
+async def api_scenario_start(request):
+    s = sessions.get(request.match_info["id"])
+    if not s or not s.ready:
+        return web.json_response({"error": "this Dot is gone"}, status=404)
+    if any(r.status == "running" for r in s.runs.values()):
+        return web.json_response({"error": "a scenario is running on this Dot already"}, status=409)
+    body = await request.read()
+    if len(body) > MAX_SCENARIO:
+        return web.json_response({"error": "the scenario is over 64 KB"}, status=413)
     try:
-        async with aiohttp.ClientSession() as http:
-            async with http.get(f"{STORE_API}/apps/{app_id}", timeout=aiohttp.ClientTimeout(total=15)) as r:
-                if r.status != 200:
-                    return web.json_response({"ok": False, "error": f"apps.kode.diy answered {r.status}"}, status=502)
-                a = await r.json()
-            a = a.get("app", a)
-            if a.get("installKind") != "kodeos-app":
-                return web.json_response({"ok": False, "error": "this one is a full firmware, not a kodeOS app"}, status=400)
-            url = a.get("url") or ""
-            if not url.startswith(f"https://{STORE_CDN_HOST}/"):
-                return web.json_response({"ok": False, "error": "unexpected download address"}, status=502)
-            async with http.get(url, timeout=aiohttp.ClientTimeout(total=120)) as r:
-                if r.status != 200:
-                    return web.json_response({"ok": False, "error": f"download answered {r.status}"}, status=502)
-                data = bytearray()
-                async for chunk in r.content.iter_chunked(65536):
-                    data += chunk
-                    if len(data) > MAX_UPLOAD:
-                        return web.json_response({"ok": False, "error": "too big"}, status=413)
-            async with http.post(f"http://127.0.0.1:{s.port}/api/mailbox", data=bytes(data),
-                                 headers={"Content-Type": "application/octet-stream"},
-                                 timeout=aiohttp.ClientTimeout(total=120)) as r:
-                res = await r.json(content_type=None)
-    except (aiohttp.ClientError, asyncio.TimeoutError) as e:
-        return web.json_response({"ok": False, "error": f"{e.__class__.__name__}"}, status=502)
-    print(f"session {s.id[:6]}: store install {a.get('slug') or app_id} ({len(data)} B): {res}", flush=True)
-    if res.get("ok") and not s.installing:
-        install_started(s, a.get("name"))
-    return web.json_response({**res, "name": a.get("name"), "version": a.get("version")})
+        sc = json.loads(body)
+    except ValueError as e:
+        return web.json_response({"error": f"not JSON: {e}"}, status=400)
+    if (why := scenarios.validate(sc)) is not None:
+        return web.json_response({"error": why}, status=400)
+
+    async def installer(app):
+        for _ in range(240):  # one install at a time: wait for the one before
+            if not s.installing:
+                break
+            await asyncio.sleep(1)
+        _, res = await install_app(s, app)
+        return res
+
+    run = scenarios.Run(s.id, s.port, s.dir / "scenarios", sc, installer)
+    s.runs[run.id] = run
+    while len(s.runs) > 10:
+        s.runs.pop(next(iter(s.runs)))
+    run.task = asyncio.create_task(run.play())
+    print(f"session {s.id[:6]}: scenario '{run.name}' ({len(sc['steps'])} steps)", flush=True)
+    return web.json_response(run.info())
+
+
+def _run_of(request):
+    s = sessions.get(request.match_info["id"])
+    return s, (s.runs.get(request.match_info["run"]) if s else None)
+
+
+async def api_scenario(request):
+    s, run = _run_of(request)
+    if not run:
+        return web.json_response({"error": "no such run"}, status=404)
+    return web.json_response(run.info())
+
+
+async def api_scenario_shot(request):
+    s, run = _run_of(request)
+    name = request.match_info["name"]
+    if not run or not scenarios.NAME_OK.match(name.removesuffix(".png")):
+        return web.Response(status=404)
+    f = run.dir / name
+    if not f.is_file():
+        return web.Response(status=404)
+    return web.FileResponse(f, headers={"Cache-Control": "no-store"})
+
+
+async def api_scenario_stop(request):
+    s, run = _run_of(request)
+    if run and run.task and not run.task.done():
+        run.task.cancel()
+    return web.json_response({"ok": True})
 
 
 # ---------- Proxy to a session ----------
@@ -464,6 +563,11 @@ def main():
     app.router.add_post("/p4/api/stop/{id}", api_stop)
     app.router.add_get("/p4/api/store", api_store)
     app.router.add_post("/p4/api/store/install/{id}/{app}", api_store_install)
+    app.router.add_get("/p4/api/scenarios", api_scenarios)
+    app.router.add_post("/p4/api/scenario/{id}", api_scenario_start)
+    app.router.add_get("/p4/api/scenario/{id}/{run}", api_scenario)
+    app.router.add_get("/p4/api/scenario/{id}/{run}/shot/{name}", api_scenario_shot)
+    app.router.add_post("/p4/api/scenario/{id}/{run}/stop", api_scenario_stop)
     app.router.add_static("/p4/static/", STATIC)
     app.router.add_route("*", "/s/{id}/{tail:.*}", proxy)
     sandbox_ok()
