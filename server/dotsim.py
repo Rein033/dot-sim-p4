@@ -116,7 +116,8 @@ async def spawn(s: Session):
     (s.dir / "cache").mkdir()
     shutil.copyfile(FIRMWARE, s.dir / "flash.bin")
     env = {
-        "PATH": "/usr/bin:/bin",
+        # kode-emu calls mformat (mtools) to make the card: on macOS that is in Homebrew's folder.
+        "PATH": os.environ.get("PATH", "/usr/bin:/bin"),
         "HOME": str(s.dir),
         "KODE_EMU_CACHE": str(s.dir / "cache"),
         "KODE_EMU_TOOLS": TOOLS,
@@ -132,8 +133,8 @@ async def spawn(s: Session):
         "--unshare-pid", "--unshare-ipc", "--unshare-uts", "--unshare-cgroup",
         "--die-with-parent", "--new-session", "--chdir", str(s.dir),
     ] if sandbox_ok() else []
-    cmd = sandbox + [
-        "prlimit", "--nofile=1024", "--fsize=1200000000", "--",
+    limits = ["prlimit", "--nofile=1024", "--fsize=1200000000", "--"] if shutil.which("prlimit") else []  # not on macOS
+    cmd = sandbox + limits + [
         "nice", "-n", "5",
         # With the C5 (Wi-Fi + Bluetooth) esp-emu 1.3.0 runs at ~0.46x real time, without it ~0.48x.
         # --no-internet: the Dot's network has no way out but DNS.

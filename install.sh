@@ -1,7 +1,8 @@
 #!/usr/bin/env bash
 # Kode - Emu installer: a Kode Dot in your browser, on a real ESP32-P4 emulation.
 #
-# On Debian 12/13 or Ubuntu 22.04+ (a VM, a Proxmox LXC container, WSL2 or bare metal), as root:
+# Linux: Debian 12/13, Ubuntu 22.04+, Fedora 40+ or Arch (a VM, a Proxmox LXC container, WSL2 or bare metal),
+# as root. macOS: install-mac.sh. Windows: install-windows.ps1.
 #
 #   curl -fsSL https://raw.githubusercontent.com/Rein033/dot-sim-p4/main/install.sh | sudo bash
 #
@@ -44,15 +45,27 @@ step() { printf '\n\033[1;34m==>\033[0m \033[1m%s\033[0m\n' "$*"; }
 die() { printf '\033[1;31merror:\033[0m %s\n' "$*" >&2; exit 1; }
 
 [ "$(id -u)" -eq 0 ] || die "run as root (sudo ./install.sh)"
-command -v apt-get >/dev/null || die "this installer needs Debian or Ubuntu (apt-get)"
+[ "$(uname -s)" = "Linux" ] || die "this is the Linux installer: on a Mac use install-mac.sh, on Windows install-windows.ps1"
 case "$(uname -m)" in x86_64|amd64|aarch64|arm64) ;; *) die "esp-emu runs on x86_64 and aarch64 only, not $(uname -m)" ;; esac
 
 step "Packages"
-export DEBIAN_FRONTEND=noninteractive
-apt-get update -qq
-apt-get install -y -qq --no-install-recommends \
-  ca-certificates curl git unzip build-essential pkg-config \
-  python3 python3-aiohttp bubblewrap util-linux procps mtools >/dev/null
+if [ "${DOTSIM_SKIP_PACKAGES:-0}" = 1 ]; then
+  echo "skipped (DOTSIM_SKIP_PACKAGES=1)"
+elif command -v apt-get >/dev/null; then
+  export DEBIAN_FRONTEND=noninteractive
+  apt-get update -qq
+  apt-get install -y -qq --no-install-recommends \
+    ca-certificates curl git unzip build-essential pkg-config \
+    python3 python3-aiohttp bubblewrap util-linux procps mtools >/dev/null
+elif command -v dnf >/dev/null; then
+  dnf install -y -q ca-certificates curl git unzip gcc gcc-c++ make pkgconf-pkg-config \
+    python3 python3-aiohttp bubblewrap util-linux procps-ng mtools shadow-utils >/dev/null
+elif command -v pacman >/dev/null; then
+  pacman -Sy --noconfirm --needed --quiet ca-certificates curl git unzip base-devel \
+    python python-aiohttp bubblewrap util-linux procps-ng mtools >/dev/null
+else
+  die "no apt-get, dnf or pacman here: install git, curl, unzip, a C compiler, python3 with aiohttp, mtools and bubblewrap, then run this again with DOTSIM_SKIP_PACKAGES=1"
+fi
 
 id dotsim >/dev/null 2>&1 || useradd --system --home-dir "$ROOT" --shell /usr/sbin/nologin dotsim
 mkdir -p "$ROOT"/{tools,fw,run,src}
@@ -71,7 +84,7 @@ fi
 step "Rust (to build kode-emu)"
 export RUSTUP_HOME="$ROOT/rustup" CARGO_HOME="$ROOT/cargo"
 if [ ! -x "$CARGO_HOME/bin/cargo" ]; then
-  curl -fsSL https://sh.rustup.rs | sh -s -- -y -q --profile minimal --default-toolchain stable --no-modify-path
+  curl -fsSL https://sh.rustup.rs | sh -s -- -y -q --profile minimal --default-toolchain stable --no-modify-path >/dev/null
 fi
 export PATH="$CARGO_HOME/bin:$PATH"
 
@@ -120,24 +133,8 @@ if [ ! -f "$FW" ]; then
   [ -n "$want" ] || die "kodeOS $KODEOS_VERSION has no checksum for its factory zip"
   echo "$want  $T/f.zip" | sha256sum -c --quiet - || die "kodeOS's checksum does not match"
   unzip -q "$T/f.zip" -d "$T"
-  # One 32 MB flash image, laid out as the release's own flash.sh writes it onto an erased chip
-  # (its `write-flash --erase-all` list: offset, file).
-  python3 -I - "$T/kodeos-factory-v$KODEOS_VERSION" "$FW.new" <<'PY'
-import re, sys
-d, out = sys.argv[1], sys.argv[2]
-sh = open(f"{d}/flash.sh").read()
-block = sh[sh.rindex("--erase-all"):]
-block = block[:block.index("\nfi")] if "\nfi" in block else block
-parts = re.findall(r"(0x[0-9A-Fa-f]+)\s+([\w.-]+\.bin)", block)
-if not any(n == "kodeos.bin" for _, n in parts):
-    sys.exit("flash.sh does not list kodeos.bin: the release's layout changed")
-img = bytearray(b"\xff" * 0x2000000)
-for off, name in parts:
-    b = open(f"{d}/{name}", "rb").read()
-    img[int(off, 16):int(off, 16) + len(b)] = b
-    print(f"  {off:>10}  {name}")
-open(out, "wb").write(img)
-PY
+  # One 32 MB flash image, laid out as the release's own flash.sh writes it onto an erased chip.
+  python3 -I "$SRC/tools/merge_kodeos.py" "$T/kodeos-factory-v$KODEOS_VERSION" "$FW.new"
   mv "$FW.new" "$FW"
   rm -rf "$T"
 fi
@@ -204,6 +201,6 @@ else
   sleep 2
 fi
 
-host="localhost"; [ "$LISTEN" = "127.0.0.1" ] || host="$(hostname -I 2>/dev/null | awk '{print $1}')"
+host="localhost"; [ "$LISTEN" = "127.0.0.1" ] || host="$(ip -4 -o route get 1.1.1.1 2>/dev/null | sed -n 's/.* src \([0-9.]*\).*/\1/p')"
 printf '\n\033[1;32mKode - Emu is running:\033[0m  http://%s:%s/\n' "$host" "$PORT"
 [ "$LISTEN" = "127.0.0.1" ] && echo "(only from this machine; reinstall with --listen 0.0.0.0 to open it from your network)"
