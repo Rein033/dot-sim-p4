@@ -19,8 +19,7 @@ Kode - Emu voegt eromheen toe:
   één klik een app op de Dot zetten;
 - je eigen `kode-sdk`-app: *⚙ Settings* → *Install app (.bin)* op de Dot.
 
-> Een communityproject, gebouwd op Kode's eigen [kode-emu](https://github.com/kodediy/kode-emu). De naam Kode - Emu
-> wordt gebruikt met toestemming van Kode.
+> Een communityproject, gebouwd op Kode's eigen [kode-emu](https://github.com/kodediy/kode-emu).
 
 ## Wat je nodig hebt
 

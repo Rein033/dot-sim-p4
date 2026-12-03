@@ -233,4 +233,4 @@ Kode - Emu's own code (`server/`, `web/`, the scripts) is **GPL-3.0** ([LICENSE]
 - Lottie (lottie-web, MIT) and the Outfit font (OFL) are loaded from cdnjs and Google Fonts.
 
 "Kode", "Kode Dot", "kodeOS" and "Kody" are trademarks of Kode.
-see Kode's [trademark policy](https://github.com/kodediy/.github/blob/main/TRADEMARKS.md).
+See Kode's [trademark policy](https://github.com/kodediy/.github/blob/main/TRADEMARKS.md).
