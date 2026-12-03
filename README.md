@@ -18,6 +18,7 @@ Kode - Emu adds the part around it:
 - a page with the Dot, a **Boot** and **Turn off** button, and the **app catalogue of apps.kode.diy**: search it and
   install an app on the Dot in one click;
 - **test scenarios**: steps played on the Dot with a verdict per step and screenshots;
+- the **Maker module** on the header: see the levels your app puts on its GPIOs, and set the ones it reads;
 - your own `kode-sdk` app: *⚙ Settings* → *Install app (.bin)* on the Dot.
 
 > A community project, built on Kode's own [kode-emu](https://github.com/kodediy/kode-emu).
@@ -207,6 +208,27 @@ Bluetooth stay down until a `power_cycle`.
 The same through the API, for scripts: `GET /p4/api/scenarios` lists the presets, `POST /p4/api/scenario/<dot>`
 with the JSON starts a run, `GET /p4/api/scenario/<dot>/<run>` answers its steps and verdict, and
 `GET /p4/api/scenario/<dot>/<run>/shot/<name>.png` a screenshot. `<dot>` is what `POST /p4/api/start` answers.
+
+## Modules
+
+The **Modules** tab plugs a module into the Dot's top header. The Maker module is emulated: the header's 14 GPIOs on
+sockets, with no chip of its own.
+
+- Each socket's light shows the level the app puts on its GPIO: `kode_pin_write(12, true)` lights IO12.
+- Tap a socket to hold its GPIO high or low (and once more to let it go), as a button or a switch wired to it would:
+  `kode_pin_read(8)` reads what you set on IO8.
+- In kode-sdk v0.1.6 a pin is named by its GPIO, 8 to 21, as printed on the case (the docs of v0.1.5 still count
+  1 to 14).
+- esp-emu takes a device's pins at the chip's reset, so a module plugged in while the Dot runs is live from the next
+  app start (an app is a firmware of its own, so starting one resets the chip) or the next power cycle.
+
+Scenarios drive it too: `{"module": "maker"}`, `{"set_pin": 8, "level": true}` (`null` lets it go) and
+`{"expect_pin": 12, "level": true, "timeout_s": 3}`.
+
+How: Kode - Emu registers as one more device on esp-emu's co-simulation bus (`--cosim-tcp`, the bus kode-emu's own
+board of chips is on), claims GPIO 8 to 21 to watch and to drive, and holds every pin low until you or the app say
+otherwise ([server/cosim.py](server/cosim.py), [server/modules.py](server/modules.py)). The other modules (Robotics,
+Mesh, Camera, F*CK) are not emulated yet: they need models of their chips.
 
 ## Settings
 

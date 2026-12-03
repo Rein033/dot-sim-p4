@@ -24,6 +24,10 @@ Steps:
                                            does not come back from it, so Wi-Fi and Bluetooth stay down
   {"power_cycle": true}                    off and on again, both chips: a cold boot
   {"install": "slug or app id"}            an app from apps.kode.diy, through the mailbox
+  {"module": "maker"}                      plug the Maker module in (null pulls it out); its pins are live from the
+                                           next chip reset, so install or start the app after it
+  {"set_pin": 8, "level": true}            drive a header GPIO (8 to 21); "level": null lets it go
+  {"expect_pin": 12, "level": true, "timeout_s": 5}   a header GPIO reaches that level
 
 Times are the Dot's own (the emulator runs at about half speed), read from kode-emu's /api/stats.
 Every run also fails on a crash in the console (a panic, an abort, a failed assert, a watchdog).
@@ -109,11 +113,12 @@ class StepError(Exception):
 
 
 class Run:
-    def __init__(self, sid, port, folder: Path, scenario: dict, installer=None):
+    def __init__(self, sid, port, folder: Path, scenario: dict, installer=None, mods=None):
         self.id = secrets.token_urlsafe(6)
         self.sid, self.port, self.dir = sid, port, folder / self.id
         self.scenario = scenario
         self.installer = installer        # async (app) -> dict, the server's own apps.kode.diy install
+        self.mods = mods                  # modules.ModuleLink of this Dot
         self.name = str(scenario.get("name") or "Scenario")[:80]
         self.status = "running"
         self.steps = []                   # {"n", "step", "ok", "detail", "t_s", "shot"}
@@ -309,6 +314,38 @@ class Run:
             if not res.get("ok"):
                 raise StepError(res.get("error") or "the install failed")
             return f"{res.get('name')} {res.get('version') or ''}".strip()
+        if "module" in s:
+            if not self.mods:
+                raise StepError("modules are not available here")
+            try:
+                self.mods.plug(s["module"])
+            except ValueError as e:
+                raise StepError(str(e))
+            for _ in range(40):
+                if self.mods.attached or not s["module"]:
+                    return f"{s['module'] or 'no module'}"
+                await asyncio.sleep(0.25)
+            raise StepError("the module did not attach to the emulator")
+        if "set_pin" in s:
+            if not self.mods or not self.mods.module:
+                raise StepError("plug a module in first: {\"module\": \"maker\"}")
+            try:
+                await self.mods.drive(int(s["set_pin"]), s.get("level", True))
+            except ValueError as e:
+                raise StepError(str(e))
+            return f"GPIO{s['set_pin']} {'released' if s.get('level', True) is None else 'high' if s.get('level', True) else 'low'}"
+        if "expect_pin" in s:
+            if not self.mods or not self.mods.module:
+                raise StepError("plug a module in first: {\"module\": \"maker\"}")
+            g, want = int(s["expect_pin"]), bool(s.get("level", True))
+            limit_ms = float(s.get("timeout_s", 5)) * 1000
+            start = await self._sim_ms(http)
+            while True:
+                if self.mods.levels.get(g) == want:
+                    return f"GPIO{g} {'high' if want else 'low'}"
+                await asyncio.sleep(0.05)
+                if await self._sim_ms(http) - start > limit_ms:
+                    raise StepError(f"GPIO{g} did not go {'high' if want else 'low'} in {s.get('timeout_s', 5)} s")
         raise StepError(f"unknown step: {', '.join(s)}")
 
     async def _back_up(self, http):

@@ -123,6 +123,24 @@
   .shots a { display: block; text-decoration: none; font-size: 12px; color: var(--muted2); text-align: center; }
   .shots img { width: 100%; border-radius: 10px; background: #000; display: block; margin-bottom: 3px; }
   pre.tail { font-size: 11.5px; background: #191919; color: #ddd; border-radius: 10px; padding: 8px; max-height: 160px; overflow: auto; white-space: pre-wrap; }
+  .mods { overflow-y: auto; padding: 8px 18px 16px; }
+  .mods > p { font-size: 14.5px; color: var(--muted2); margin: 4px 0 10px; }
+  .modrow { display: flex; gap: 10px; align-items: center; padding: 8px 10px; border-radius: 12px; }
+  .modrow.off { opacity: .55; }
+  .board { margin: 6px 0 10px; background: #1f6f4a; border-radius: 14px; padding: 12px 10px 10px; color: #f3efe6; box-shadow: inset 0 0 0 2px rgba(0,0,0,.15); }
+  .board .row { display: grid; grid-template-columns: repeat(14, 1fr); gap: 3px; }
+  .sock { display: flex; flex-direction: column; align-items: center; gap: 4px; font: 600 9.5px/1 ui-monospace, Menlo, monospace; }
+  .sock .led { width: 16px; height: 16px; border-radius: 50%; background: #2b2b2b; box-shadow: inset 0 0 0 2px rgba(0,0,0,.35); transition: background .08s; }
+  .sock .led.hi { background: #ffd23f; box-shadow: 0 0 10px #ffd23f, inset 0 0 0 2px rgba(0,0,0,.15); }
+  .sock .led.lo { background: #3a3a3a; }
+  .sock .hole { width: 12px; height: 12px; border-radius: 2px; background: #111; }
+  .sock button { width: 100%; min-width: 0; border: 0; border-radius: 6px; padding: 4px 0; font: 700 9.5px/1 Outfit, system-ui, sans-serif; cursor: pointer; background: rgba(255,255,255,.18); color: #fff; }
+  .sock button.hi { background: #ffd23f; color: #191919; }
+  .sock button.lo { background: #111; color: #ddd; }
+  .sock button:disabled { opacity: .4; cursor: default; }
+  .board .cap { display: flex; justify-content: space-between; font-size: 11px; opacity: .85; margin-top: 8px; }
+  .hint { font-size: 13px; color: var(--muted2); }
+  .hint code { font-size: 12px; background: var(--soft); padding: 1px 5px; border-radius: 5px; }
   a { color: var(--text); text-decoration-color: var(--blue); text-underline-offset: 3px; }
   footer { color: var(--muted); font-size: 13px; padding: 0 28px 28px; max-width: 1480px; margin: 0 auto; }
 
@@ -181,6 +199,7 @@
     <div class="tabs" role="tablist">
       <button role="tab" id="tab-apps" aria-selected="true" aria-controls="pane-apps">Apps</button>
       <button role="tab" id="tab-scen" aria-selected="false" aria-controls="pane-scen">Scenarios</button>
+      <button role="tab" id="tab-mods" aria-selected="false" aria-controls="pane-mods">Modules</button>
       <button role="tab" id="tab-about" aria-selected="false" aria-controls="pane-about">About</button>
     </div>
 
@@ -212,6 +231,25 @@
         <textarea id="scenjson" spellcheck="false"></textarea>
         <button class="inst" id="scenrun" style="margin-top:6px">Run</button>
       </details>
+    </div>
+
+    <div class="pane mods" id="pane-mods" role="tabpanel" aria-labelledby="tab-mods">
+      <p>Plug a module into the Dot's top header. Its pins are live from the next app start or power cycle (esp-emu takes a device at the chip's reset).</p>
+      <div class="modrow" id="mod-maker">
+        <div class="meta"><b>Maker</b><small>The 14 GPIOs on sockets: see what your app writes, set what it reads</small></div>
+        <button class="inst" id="makerplug">Plug in</button>
+      </div>
+      <div id="makerview" hidden>
+        <div class="board">
+          <div class="row" id="socks"></div>
+          <div class="cap"><span id="makerstate">…</span><span>tap a socket: free, high, low</span></div>
+        </div>
+        <p class="hint">In kode-sdk v0.1.6 a pin is its GPIO: <code>kode_pin_write(12, true)</code> lights IO12, <code>kode_pin_read(8)</code> reads IO8. Scenarios can do the same: <code>{"set_pin": 8, "level": true}</code>, <code>{"expect_pin": 12, "level": true}</code>.</p>
+      </div>
+      <div class="modrow off"><div class="meta"><b>Robotics</b><small>Two motors, a servo, an I2C port: not emulated yet</small></div></div>
+      <div class="modrow off"><div class="meta"><b>Mesh</b><small>LoRa and GNSS: not emulated yet</small></div></div>
+      <div class="modrow off"><div class="meta"><b>Camera</b><small>5 MP camera: esp-emu has no camera input for it yet</small></div></div>
+      <div class="modrow off"><div class="meta"><b>F*CK</b><small>Four radios: not emulated yet</small></div></div>
     </div>
 
     <div class="pane about" id="pane-about" role="tabpanel" aria-labelledby="tab-about">
@@ -541,6 +579,49 @@ $('scenrun').onclick = () => {
 };
 loadPresets();
 setInterval(scenButtons, 1500);
+
+// ---------- Modules on the header ----------
+const MAKER_ORDER = [8, 9, 10, 11, 12, 13, 14, 21, 20, 19, 18, 17, 16, 15];   // the sockets left to right, breadboard facing you
+let modWs = null, modSid = null, modState = null;
+$('socks').innerHTML = MAKER_ORDER.map(g => `<div class="sock"><span class="led" id="led${g}"></span><span class="hole"></span><span>IO${g}</span><button id="drv${g}" title="IO${g}: free">·</button></div>`).join('');
+for (const g of MAKER_ORDER) $(`drv${g}`).onclick = () => {
+  if (!modWs || modWs.readyState !== 1 || !modState) return;
+  const cur = modState.driven[String(g)];
+  const next = cur === undefined ? true : cur === true ? false : null;   // free -> high -> low -> free
+  modWs.send(JSON.stringify({ pin: g, level: next }));
+};
+$('makerplug').onclick = () => {
+  if (!modWs || modWs.readyState !== 1) return;
+  modWs.send(JSON.stringify({ plug: modState && modState.module === 'maker' ? null : 'maker' }));
+};
+function modRender(j) {
+  modState = j;
+  const on = j.module === 'maker';
+  $('makerview').hidden = !on;
+  $('makerplug').textContent = on ? 'Pull out' : 'Plug in';
+  $('makerstate').textContent = !on ? '' : !j.attached ? 'connecting to the emulator…' : j.pending_reset ? 'plugged in: live from the next app start' : 'live';
+  for (const g of MAKER_ORDER) {
+    const v = j.pins[String(g)], d = j.driven[String(g)];
+    $(`led${g}`).className = 'led' + (v === true ? ' hi' : v === false ? ' lo' : '');
+    const b = $(`drv${g}`);
+    b.className = d === true ? 'hi' : d === false ? 'lo' : '';
+    b.textContent = d === true ? 'H' : d === false ? 'L' : '·';
+    b.title = `IO${g}: ${d === true ? 'held high' : d === false ? 'held low' : 'free (the app drives it)'}`;
+    b.disabled = !j.attached;
+  }
+}
+function modConnect() {
+  if (!sid) { if (modWs) { modWs.close(); modWs = null; } modSid = null; $('makerplug').disabled = true; return; }
+  $('makerplug').disabled = false;
+  if (modWs && modSid === sid && modWs.readyState <= 1) return;
+  if (modWs) modWs.close();
+  modSid = sid;
+  modWs = new WebSocket(`${location.protocol === 'https:' ? 'wss' : 'ws'}://${location.host}/p4/api/modules/${sid}/ws`);
+  modWs.onmessage = (m) => { const j = JSON.parse(m.data); if (!j.error) modRender(j); };
+  modWs.onclose = () => { modWs = null; };
+}
+setInterval(modConnect, 1500);
+modConnect();
 </script>
 </body>
 </html>

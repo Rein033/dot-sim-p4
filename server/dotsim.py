@@ -29,6 +29,7 @@ from pathlib import Path
 import aiohttp
 from aiohttp import web
 
+import modules
 import scenarios
 
 ROOT = Path(os.environ.get("DOTSIM_ROOT", "/opt/dot-sim"))
@@ -73,6 +74,7 @@ class Session:
         self.installing = None  # name of the app kodeOS is taking in from the mailbox, or None
         self.install_task = None
         self.runs = {}  # id -> scenarios.Run
+        self.mods = modules.ModuleLink(self.dir / "flash.bin")
 
     def info(self):
         up = int(time.monotonic() - self.started)
@@ -177,6 +179,7 @@ async def end(s: Session, why: str):
     for run in s.runs.values():
         if run.task and not run.task.done():
             run.task.cancel()
+    s.mods.close()
     if s.proc and s.proc.returncode is None:
         try:
             os.killpg(s.proc.pid, signal.SIGTERM)
@@ -449,7 +452,7 @@ async def api_scenario_start(request):
         _, res = await install_app(s, app)
         return res
 
-    run = scenarios.Run(s.id, s.port, s.dir / "scenarios", sc, installer)
+    run = scenarios.Run(s.id, s.port, s.dir / "scenarios", sc, installer, s.mods)
     s.runs[run.id] = run
     while len(s.runs) > 10:
         s.runs.pop(next(iter(s.runs)))
@@ -486,6 +489,45 @@ async def api_scenario_stop(request):
     if run and run.task and not run.task.done():
         run.task.cancel()
     return web.json_response({"ok": True})
+
+
+# ---------- Modules on the header ----------
+
+async def api_modules_ws(request):
+    """The module on this Dot's header, live: its pins' levels out, plugging and driving in."""
+    s = sessions.get(request.match_info["id"])
+    ws = web.WebSocketResponse(heartbeat=30)
+    await ws.prepare(request)
+    if not s:
+        await ws.close()
+        return ws
+    q = asyncio.Queue()
+    s.mods.listeners.add(q)
+
+    async def push():
+        while True:
+            await ws.send_json(s.mods.state())
+            await q.get()
+            await asyncio.sleep(0.05)  # gather a burst of edges into one message
+            while not q.empty():
+                q.get_nowait()
+    pusher = asyncio.create_task(push())
+    try:
+        async for m in ws:
+            if m.type != aiohttp.WSMsgType.TEXT:
+                break
+            try:
+                j = json.loads(m.data)
+                if "plug" in j:
+                    s.mods.plug(j["plug"])
+                if "pin" in j:
+                    await s.mods.drive(int(j["pin"]), j.get("level"))
+            except (ValueError, TypeError) as e:
+                await ws.send_json({"error": str(e)})
+    finally:
+        pusher.cancel()
+        s.mods.listeners.discard(q)
+    return ws
 
 
 # ---------- Proxy to a session ----------
@@ -564,6 +606,7 @@ def main():
     app.router.add_get("/p4/api/store", api_store)
     app.router.add_post("/p4/api/store/install/{id}/{app}", api_store_install)
     app.router.add_get("/p4/api/scenarios", api_scenarios)
+    app.router.add_get("/p4/api/modules/{id}/ws", api_modules_ws)
     app.router.add_post("/p4/api/scenario/{id}", api_scenario_start)
     app.router.add_get("/p4/api/scenario/{id}/{run}", api_scenario)
     app.router.add_get("/p4/api/scenario/{id}/{run}/shot/{name}", api_scenario_shot)
