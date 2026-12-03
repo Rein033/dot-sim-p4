@@ -1,25 +1,26 @@
-# Dot Sim
+# Kode - Emu
 
 **Een Kode Dot in je browser, op een echte ESP32-P4-emulatie.** Draai hem op je eigen Linux-machine, VM of
 container en open `http://localhost:8010/`.
 
 [English](README.md)
 
-![Dot Sim: links de Dot met kodeOS, rechts apps van apps.kode.diy](docs/screenshot.png)
+![Kode - Emu: links de Dot met kodeOS, rechts apps van apps.kode.diy](docs/screenshot.png)
 
 Dit is geen nagemaakte webpagina. De Dot is [kode-emu](https://github.com/kodediy/kode-emu), Kode's eigen
 open-source emulator: Espressif's esp-emu voert de ESP32-P4 en de C5-radio **instructie voor instructie** uit, met de
 **officiële kodeOS-image, ongewijzigd**. Hij start, crasht en gedraagt zich dus als de echte: Kody, de instellingen,
 wifi, Bluetooth en de apps.
 
-Dot Sim voegt eromheen toe:
+Kode - Emu voegt eromheen toe:
 
 - één commando dat alles installeert op Debian of Ubuntu, met een dienst die bij het opstarten meestart;
 - een pagina met de Dot, knoppen **Boot** en **Turn off**, en de **app-catalogus van apps.kode.diy**: zoeken en met
   één klik een app op de Dot zetten;
 - je eigen `kode-sdk`-app: *⚙ Settings* → *Install app (.bin)* op de Dot.
 
-> Onofficieel: een fanproject, niet gemaakt of ondersteund door Kode.
+> Een communityproject, gebouwd op Kode's eigen [kode-emu](https://github.com/kodediy/kode-emu). De naam Kode - Emu
+> wordt gebruikt met toestemming van Kode.
 
 ## Wat je nodig hebt
 
@@ -28,7 +29,7 @@ Dot Sim voegt eromheen toe:
 | Systeem | Linux op **x86_64** of **aarch64**: Debian 12/13 of Ubuntu 22.04+ |
 | CPU | 2 cores of meer. Een draaiende Dot houdt ongeveer één core bezig |
 | Geheugen | 1 GB is genoeg; een draaiende Dot gebruikt ongeveer 200 MB |
-| Schijf | 4 GB vrij (Dot Sim zelf is ongeveer 1,1 GB) |
+| Schijf | 4 GB vrij (Kode - Emu zelf is ongeveer 1,1 GB) |
 | Internet | Tijdens het installeren, en voor de app-catalogus |
 | Tijd | Een paar minuten voor de eerste installatie |
 
@@ -110,5 +111,5 @@ Instellingen staan in `/etc/dot-sim.env` (zie de [tabel](README.md#settings)); d
 
 ## Licenties
 
-Dot Sim zelf is **GPL-3.0**. kode-emu en kodeOS (GPL-3.0), esp-emu en kode_slave_c5 (Apache-2.0) en Kody
+Kode - Emu zelf is **GPL-3.0**. kode-emu en kodeOS (GPL-3.0), esp-emu en kode_slave_c5 (Apache-2.0) en Kody
 (CC BY-SA 4.0) zijn van hun makers; zie [Credits](README.md#credits-and-licenses).

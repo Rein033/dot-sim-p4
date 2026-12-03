@@ -1,25 +1,26 @@
-# Dot Sim
+# Kode - Emu
 
 **A Kode Dot in your browser, on a real ESP32-P4 emulation.** Run it on your own Linux machine, VM or container
 and open `http://localhost:8010/`.
 
 [Nederlands](README.nl.md)
 
-![Dot Sim: the Dot running kodeOS on the left, apps from apps.kode.diy on the right](docs/screenshot.png)
+![Kode - Emu: the Dot running kodeOS on the left, apps from apps.kode.diy on the right](docs/screenshot.png)
 
 This is not a web mock-up. The Dot is [kode-emu](https://github.com/kodediy/kode-emu), Kode's own open-source
 emulator, where Espressif's esp-emu runs the ESP32-P4 and the C5 radio **instruction by instruction**. On it runs the
 **official kodeOS image, unchanged**. So it boots, crashes and behaves like the real thing: Kody, the settings,
 Wi-Fi, Bluetooth and the apps.
 
-Dot Sim adds the part around it:
+Kode - Emu adds the part around it:
 
 - one command to install everything on Debian or Ubuntu, with a service that starts on boot;
 - a page with the Dot, a **Boot** and **Turn off** button, and the **app catalogue of apps.kode.diy**: search it and
   install an app on the Dot in one click;
 - your own `kode-sdk` app: *⚙ Settings* → *Install app (.bin)* on the Dot.
 
-> Unofficial: a fan project, not made or supported by Kode. See [Credits](#credits-and-licenses).
+> A community project, built on Kode's own [kode-emu](https://github.com/kodediy/kode-emu). The name Kode - Emu is used
+> with Kode's permission. See [Credits](#credits-and-licenses).
 
 ## What you need
 
@@ -28,7 +29,7 @@ Dot Sim adds the part around it:
 | System | Linux on **x86_64** or **aarch64** (esp-emu has no other builds): Debian 12/13 or Ubuntu 22.04+ |
 | CPU | 2 cores or more. One running Dot keeps about one core busy |
 | Memory | 1 GB is enough; a running Dot takes about 200 MB |
-| Disk | 4 GB free (Dot Sim itself is about 1.1 GB, most of it the Rust toolchain that builds kode-emu) |
+| Disk | 4 GB free (Kode - Emu itself is about 1.1 GB, most of it the Rust toolchain that builds kode-emu) |
 | Internet | During the install, and for the app catalogue |
 | Time | A few minutes for the first install (about 1 minute on 4 fast cores) |
 
@@ -96,7 +97,7 @@ wsl --install -d Debian
 
 Restart if it asks, open **Debian** from the Start menu, make a user, and run the [install](#install). WSL2 forwards
 `localhost`, so http://localhost:8010/ works in your Windows browser. Without systemd in WSL the installer starts
-Dot Sim in the background; run the installer again after a reboot of WSL to start it again.
+Kode - Emu in the background; run the installer again after a reboot of WSL to start it again.
 
 ### Proxmox: an LXC container
 
@@ -196,15 +197,16 @@ browser ──► dotsim.py (:8010) ──► kode-emu run (127.0.0.1:91xx, in b
 
 ## Credits and licenses
 
-Dot Sim's own code (`server/`, `web/`, the scripts) is **GPL-3.0** ([LICENSE](LICENSE)). What it uses:
+Kode - Emu's own code (`server/`, `web/`, the scripts) is **GPL-3.0** ([LICENSE](LICENSE)). What it uses:
 
 - **kode-emu** and **kodeOS** by Kode, GPL-3.0. Downloaded from their repositories at install time.
 - **esp-emu** by Espressif, Apache-2.0. Downloaded with Espressif's installer.
 - **kode_slave_c5** by Kode, Apache-2.0. Prebuilt binary in this repository's release, with its LICENSE and NOTICE.
 - **Kody**, Kode's character: the animations in `web/kody/` come from kodeOS and are used under
-  **CC BY-SA 4.0**. Kody is © Kode; this project is not made or endorsed by Kode.
+  **CC BY-SA 4.0**. Kody is © Kode.
 - The app catalogue comes from the public API of [apps.kode.diy](https://apps.kode.diy); each app belongs to its
   author.
 - Lottie (lottie-web, MIT) and the Outfit font (OFL) are loaded from cdnjs and Google Fonts.
 
-"Kode", "Kode Dot" and "Kody" are Kode's names; Dot Sim uses them only to say what it runs.
+"Kode", "Kode Dot", "kodeOS" and "Kody" are trademarks of Kode. The name Kode - Emu is used with Kode's permission;
+see Kode's [trademark policy](https://github.com/kodediy/.github/blob/main/TRADEMARKS.md).

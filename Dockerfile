@@ -1,4 +1,4 @@
-# Dot Sim in Docker: docker compose up -d, then open http://localhost:8010/
+# Kode - Emu in Docker: docker compose up -d, then open http://localhost:8010/
 FROM debian:12-slim
 COPY . /src
 RUN apt-get update -qq && apt-get install -y -qq --no-install-recommends ca-certificates curl \

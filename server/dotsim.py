@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Dot Sim: boot a Kode Dot in your browser, on a real ESP32-P4 emulation.
+"""Kode - Emu: boot a Kode Dot in your browser, on a real ESP32-P4 emulation.
 
 Each Dot is a `kode-emu run` (Kode's open-source emulator: Espressif's esp-emu emulates the
 ESP32-P4 and the C5, running the official kodeOS image unchanged), on a port of its own on
@@ -466,7 +466,7 @@ def main():
     app.router.add_static("/p4/static/", STATIC)
     app.router.add_route("*", "/s/{id}/{tail:.*}", proxy)
     sandbox_ok()
-    print(f"Dot Sim on http://{'localhost' if HOST in ('127.0.0.1', '0.0.0.0') else HOST}:{PORT}/", flush=True)
+    print(f"Kode - Emu on http://{'localhost' if HOST in ('127.0.0.1', '0.0.0.0') else HOST}:{PORT}/", flush=True)
     web.run_app(app, host=HOST, port=PORT, access_log=None, print=None)
 
 

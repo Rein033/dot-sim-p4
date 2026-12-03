@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Dot Sim installer: a Kode Dot in your browser, on a real ESP32-P4 emulation.
+# Kode - Emu installer: a Kode Dot in your browser, on a real ESP32-P4 emulation.
 #
 # On Debian 12/13 or Ubuntu 22.04+ (a VM, a Proxmox LXC container, WSL2 or bare metal), as root:
 #
@@ -62,7 +62,7 @@ HERE="$(cd "$(dirname "${BASH_SOURCE[0]:-$0}")" 2>/dev/null && pwd || true)"
 if [ -n "$HERE" ] && [ -f "$HERE/server/dotsim.py" ]; then
   SRC="$HERE"
 else
-  step "Fetching Dot Sim"
+  step "Fetching Kode - Emu"
   if [ -d "$ROOT/src/dot-sim/.git" ]; then git -C "$ROOT/src/dot-sim" pull -q --ff-only
   else git clone -q --depth 1 "$REPO" "$ROOT/src/dot-sim"; fi
   SRC="$ROOT/src/dot-sim"
@@ -144,13 +144,13 @@ fi
 ln -sfn "kodeos-$KODEOS_VERSION.bin" "$ROOT/fw/kodeos-merged.bin"
 echo "$KODEOS_VERSION" > "$ROOT/fw/VERSION"
 
-step "Dot Sim"
+step "Kode - Emu"
 rm -rf "$ROOT/app.new"; mkdir -p "$ROOT/app.new"
 cp -r "$SRC/server" "$SRC/web" "$ROOT/app.new/"
 rm -rf "$ROOT/app"; mv "$ROOT/app.new" "$ROOT/app"
 if [ ! -f /etc/dot-sim.env ]; then
   cat > /etc/dot-sim.env <<EOF
-# Dot Sim settings (see the top of $ROOT/app/server/dotsim.py). Restart after a change:
+# Kode - Emu settings (see the top of $ROOT/app/server/dotsim.py). Restart after a change:
 #   systemctl restart dot-sim
 DOTSIM_HOST=$LISTEN
 DOTSIM_PORT=$PORT
@@ -177,7 +177,7 @@ fi
 if [ -d /run/systemd/system ]; then
   cat > /etc/systemd/system/dot-sim.service <<EOF
 [Unit]
-Description=Dot Sim: a Kode Dot in your browser (kode-emu)
+Description=Kode - Emu: a Kode Dot in your browser (kode-emu)
 After=network-online.target
 Wants=network-online.target
 
@@ -205,5 +205,5 @@ else
 fi
 
 host="localhost"; [ "$LISTEN" = "127.0.0.1" ] || host="$(hostname -I 2>/dev/null | awk '{print $1}')"
-printf '\n\033[1;32mDot Sim is running:\033[0m  http://%s:%s/\n' "$host" "$PORT"
+printf '\n\033[1;32mKode - Emu is running:\033[0m  http://%s:%s/\n' "$host" "$PORT"
 [ "$LISTEN" = "127.0.0.1" ] && echo "(only from this machine; reinstall with --listen 0.0.0.0 to open it from your network)"
