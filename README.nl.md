@@ -1,7 +1,7 @@
 # Kode - Emu
 
-**Een Kode Dot in je browser, op een echte ESP32-P4-emulatie.** Draai hem op je eigen Linux-machine, VM of
-container en open `http://localhost:8010/`.
+**Een Kode Dot in je browser, op een echte ESP32-P4-emulatie.** Installeer hem op Linux, macOS of Windows
+en open `http://localhost:8010/`.
 
 [English](README.md)
 
@@ -14,7 +14,7 @@ wifi, Bluetooth en de apps.
 
 Kode - Emu voegt eromheen toe:
 
-- één commando dat alles installeert op Debian of Ubuntu, met een dienst die bij het opstarten meestart;
+- één commando dat alles installeert op **Linux, macOS of Windows**, met een dienst die vanzelf start;
 - een pagina met de Dot, knoppen **Boot** en **Turn off**, en de **app-catalogus van apps.kode.diy**: zoeken en met
   één klik een app op de Dot zetten;
 - je eigen `kode-sdk`-app: *⚙ Settings* → *Install app (.bin)* op de Dot.
@@ -26,77 +26,67 @@ Kode - Emu voegt eromheen toe:
 
 | | |
 | --- | --- |
-| Systeem | Linux op **x86_64** of **aarch64**: Debian 12/13 of Ubuntu 22.04+ |
+| Linux | Debian 12/13, Ubuntu 22.04+, Fedora 40+ of Arch, op **x86_64** of **arm64** |
+| macOS | Een Mac met **Apple-chip** (M1 of nieuwer), macOS 13 of nieuwer |
+| Windows | Windows 10 (2004 of nieuwer) of 11, 64-bit; draait in WSL 2, dat het script voor je regelt |
 | CPU | 2 cores of meer. Een draaiende Dot houdt ongeveer één core bezig |
-| Geheugen | 1 GB is genoeg; een draaiende Dot gebruikt ongeveer 200 MB |
+| Geheugen | 1 GB vrij; een draaiende Dot gebruikt ongeveer 200 MB |
 | Schijf | 4 GB vrij (Kode - Emu zelf is ongeveer 1,1 GB) |
 | Internet | Tijdens het installeren, en voor de app-catalogus |
-| Tijd | Een paar minuten voor de eerste installatie |
 
-De Dot draait op ongeveer **de halve snelheid** van een echte: elke instructie wordt geëmuleerd.
+esp-emu, de emulator eronder, bestaat alleen voor Linux en Macs met Apple-chip. Daarom loopt Windows via WSL 2 en
+heeft een Intel-Mac [Docker](#docker) of een VM nodig. De Dot draait op ongeveer **de halve snelheid** van een echte.
 
 ## Installeren
 
-Op een Debian- of Ubuntu-machine, als gebruiker met `sudo`:
+Elk script regelt alles (pakketten, Rust, kode-emu, esp-emu, de C5-firmware en de nieuwste kodeOS), start Kode - Emu
+als dienst die na een herstart terugkomt, en opent **http://localhost:8010/**. Druk op **Boot the Dot**.
+
+### Linux
 
 ```bash
-sudo apt-get install -y curl
 curl -fsSL https://raw.githubusercontent.com/Rein033/dot-sim-p4/main/install.sh | sudo bash
 ```
 
-Of vanuit een kloon:
+### macOS (Apple-chip)
+
+In Terminal, als jezelf (geen `sudo`):
 
 ```bash
-git clone https://github.com/Rein033/dot-sim-p4.git
-cd dot-sim-p4
-sudo ./install.sh
+curl -fsSL https://raw.githubusercontent.com/Rein033/dot-sim-p4/main/install-mac.sh | bash
 ```
 
-Daarna: open **http://localhost:8010/** en druk op **Boot the Dot**.
+Installeert Homebrew als je dat nog niet hebt (vraagt je Mac-wachtwoord), zet alles in `~/.kode-emu-web` en start bij
+het inloggen. Verwijderen: `install-mac.sh --uninstall`.
 
-De pagina luistert alleen op `localhost`. Wil je hem vanaf een andere computer openen (bijvoorbeeld de computer
-waarop je VM draait), installeer dan met `--listen 0.0.0.0`:
+### Windows
 
-```bash
-sudo ./install.sh --listen 0.0.0.0
+In PowerShell (niet als administrator):
+
+```powershell
+powershell -ExecutionPolicy Bypass -c "irm https://raw.githubusercontent.com/Rein033/dot-sim-p4/main/install-windows.ps1 | iex"
 ```
 
-Er is geen login: iedereen die de poort bereikt, krijgt je Dot. Houd hem op je eigen netwerk.
+De eerste keer installeert Windows WSL en vraagt om een herstart, en Debian vraagt om een Linux-gebruikersnaam en
+-wachtwoord: draai na elke stap hetzelfde commando opnieuw. Aan het eind opent de pagina en staat **Kode - Emu** in het
+Startmenu; na een herstart start je hem daar.
 
-## Nog geen Linux-machine?
+### Vanaf een andere computer
 
-### Een virtuele machine (Windows, macOS of Linux)
-
-1. Download Debian: [netinst](https://www.debian.org/distrib/netinst), **amd64** voor een pc of Intel-Mac,
-   **arm64** voor een Mac met Apple-chip (M1 en nieuwer).
-2. Maak een VM met **2 CPU's, 2 GB geheugen en 20 GB schijf**: [VirtualBox](https://www.virtualbox.org/) op Windows
-   en Linux, [UTM](https://mac.getutm.app/) op macOS (*Virtualize* → *Linux*).
-3. Installeer Debian met de standaardkeuzes. Bij *Software selection*: geen desktop, wel **SSH server**.
-4. Log in, word root met `su -` en installeer:
-   ```bash
-   apt-get install -y curl
-   curl -fsSL https://raw.githubusercontent.com/Rein033/dot-sim-p4/main/install.sh | bash -s -- --listen 0.0.0.0
-   ```
-5. Open het adres dat hij toont (`http://<IP van de VM>:8010/`) in de browser op je eigen computer.
-   Bij VirtualBox met *NAT*: voeg een port forward toe (*Settings* → *Network* → *Advanced* → *Port Forwarding*:
-   host 8010 → gast 8010) en open http://localhost:8010/.
-
-### Windows: WSL2
-
-In PowerShell als administrator: `wsl --install -d Debian`. Open daarna **Debian** uit het Startmenu, maak een
-gebruiker en installeer zoals hierboven. http://localhost:8010/ werkt dan in je Windows-browser.
-
-### Proxmox: een LXC-container
-
-Zie de commando's in de [Engelse README](README.md#proxmox-an-lxc-container). Belangrijk: `--features nesting=1`.
+De pagina luistert alleen op `localhost`. Installeer met `--listen 0.0.0.0` om hem vanaf een andere computer te
+openen. Er is geen login: iedereen die de poort bereikt, krijgt je Dot. Houd hem op je eigen netwerk.
 
 ### Docker
+
+Op Linux, of met Docker Desktop op Windows of een Mac (ook Intel):
 
 ```bash
 git clone https://github.com/Rein033/dot-sim-p4.git
 cd dot-sim-p4
 docker compose up -d --build
 ```
+
+Een VM (VirtualBox, UTM) of een Proxmox-LXC: zie de [Engelse README](README.md#other-ways-to-run-it).
 
 ## Gebruiken
 
@@ -106,8 +96,8 @@ docker compose up -d --build
 - Wifi en Bluetooth werken, op een geëmuleerd netwerk **zonder internet**. Zet de tijd onder *Settings*.
 - Er wordt niets bewaard: elke boot begint met een verse kodeOS.
 
-Instellingen staan in `/etc/dot-sim.env` (zie de [tabel](README.md#settings)); daarna
-`sudo systemctl restart dot-sim`. Bijwerken (haalt ook een nieuwere kodeOS op als Kode die uitbrengt): `git pull && sudo ./install.sh`. Verwijderen: `sudo ./uninstall.sh`.
+Instellingen: zie de [tabel](README.md#settings). Bijwerken: draai hetzelfde installcommando opnieuw (haalt ook een
+nieuwere kodeOS op als Kode die uitbrengt). Verwijderen: zie [Update and remove](README.md#update-and-remove).
 
 ## Licenties
 

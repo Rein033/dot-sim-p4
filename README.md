@@ -1,6 +1,6 @@
 # Kode - Emu
 
-**A Kode Dot in your browser, on a real ESP32-P4 emulation.** Run it on your own Linux machine, VM or container
+**A Kode Dot in your browser, on a real ESP32-P4 emulation.** Install it on Linux, macOS or Windows
 and open `http://localhost:8010/`.
 
 [Nederlands](README.nl.md)
@@ -14,7 +14,7 @@ Wi-Fi, Bluetooth and the apps.
 
 Kode - Emu adds the part around it:
 
-- one command to install everything on Debian or Ubuntu, with a service that starts on boot;
+- one command to install everything on **Linux, macOS or Windows**, with a service that starts by itself;
 - a page with the Dot, a **Boot** and **Turn off** button, and the **app catalogue of apps.kode.diy**: search it and
   install an app on the Dot in one click;
 - your own `kode-sdk` app: *⚙ Settings* → *Install app (.bin)* on the Dot.
@@ -25,58 +25,84 @@ Kode - Emu adds the part around it:
 
 | | |
 | --- | --- |
-| System | Linux on **x86_64** or **aarch64** (esp-emu has no other builds): Debian 12/13 or Ubuntu 22.04+ |
+| Linux | Debian 12/13, Ubuntu 22.04+, Fedora 40+ or Arch, on **x86_64** or **arm64** |
+| macOS | A Mac with **Apple silicon** (M1 or later), macOS 13 or later |
+| Windows | Windows 10 (2004 or later) or 11, 64-bit; it runs in WSL 2, set up for you |
 | CPU | 2 cores or more. One running Dot keeps about one core busy |
-| Memory | 1 GB is enough; a running Dot takes about 200 MB |
+| Memory | 1 GB free; a running Dot takes about 200 MB |
 | Disk | 4 GB free (Kode - Emu itself is about 1.1 GB, most of it the Rust toolchain that builds kode-emu) |
 | Internet | During the install, and for the app catalogue |
-| Time | A few minutes for the first install (about 1 minute on 4 fast cores) |
+| Time | A few minutes for the first install |
+
+esp-emu, the ESP32 emulator underneath, is published for Linux (x86_64, arm64) and Apple-silicon Macs only. That is
+why Windows goes through WSL 2, and why an Intel Mac needs [Docker](#docker) or a [VM](#a-virtual-machine).
 
 The emulated Dot runs at about **half the speed** of a real one: every instruction is emulated.
 
 ## Install
 
-On a Debian or Ubuntu machine (a VM, a container or bare metal), as a user with `sudo`:
+Each installer does everything: the packages, Rust, kode-emu, esp-emu, the C5's firmware and the latest kodeOS. It
+starts Kode - Emu as a service that comes back after a restart, and opens **http://localhost:8010/**. Press
+**Boot the Dot**: it is up in a few seconds, and kodeOS needs about 20 more to show Kody.
+
+### Linux
 
 ```bash
-sudo apt-get install -y curl
 curl -fsSL https://raw.githubusercontent.com/Rein033/dot-sim-p4/main/install.sh | sudo bash
 ```
 
-Or from a clone:
+No `curl` yet? `sudo apt-get install -y curl` (Debian, Ubuntu) or `sudo dnf install -y curl` (Fedora) first.
+
+### macOS (Apple silicon)
+
+In Terminal, as yourself (no `sudo`):
+
+```bash
+curl -fsSL https://raw.githubusercontent.com/Rein033/dot-sim-p4/main/install-mac.sh | bash
+```
+
+It installs Homebrew if you do not have it (that asks for your Mac's password), puts everything in
+`~/.kode-emu-web` and starts with your login. Remove it with `install-mac.sh --uninstall`.
+
+### Windows
+
+In PowerShell (not as administrator):
+
+```powershell
+powershell -ExecutionPolicy Bypass -c "irm https://raw.githubusercontent.com/Rein033/dot-sim-p4/main/install-windows.ps1 | iex"
+```
+
+The first time, Windows installs WSL and asks to restart, and Debian asks for a Linux user name and password: run the
+same command again after each, and it carries on. At the end it opens the page and adds **Kode - Emu** to the Start
+menu; after a restart, open it from there.
+
+### From a clone
 
 ```bash
 git clone https://github.com/Rein033/dot-sim-p4.git
 cd dot-sim-p4
-sudo ./install.sh
+sudo ./install.sh        # Linux;  ./install-mac.sh on a Mac
 ```
 
-When it is done it prints the address. Open **http://localhost:8010/** in a browser on that machine and press
-**Boot the Dot**. It is up in a few seconds; kodeOS needs about 20 more to show Kody.
+### Open it from another computer
 
-The page only listens on `localhost`. To open it from another computer (for example the one your VM runs on),
-install with `--listen 0.0.0.0`:
+The page only listens on `localhost`. To open it from another computer, install with `--listen 0.0.0.0`
+(`sudo ./install.sh --listen 0.0.0.0`, or `./install-mac.sh --listen 0.0.0.0`). There is no login: anyone who reaches
+the port gets your Dot, so keep it on your own network.
 
-```bash
-sudo ./install.sh --listen 0.0.0.0
-```
+## Other ways to run it
 
-There is no login: anyone who reaches the port gets your Dot. Keep it on your own network.
+### A virtual machine
 
-## No Linux machine yet?
+For an Intel Mac, or to keep it apart from your own system:
 
-Pick one of these. Each ends with the [install](#install) above.
-
-### A virtual machine (Windows, macOS or Linux)
-
-1. Download Debian:
-   - Intel or AMD PC, or Intel Mac: [debian-12 netinst amd64](https://www.debian.org/distrib/netinst)
-   - Apple Silicon Mac (M1 and later): the **arm64** netinst from the same page
+1. Download Debian: the [netinst](https://www.debian.org/distrib/netinst) image, **amd64** for a PC or an Intel Mac,
+   **arm64** for an Apple-silicon Mac.
 2. Make a VM with **2 CPUs, 2 GB memory and a 20 GB disk**:
    - Windows or Linux: [VirtualBox](https://www.virtualbox.org/) → *New* → pick the ISO
    - macOS: [UTM](https://mac.getutm.app/) → *Create a New Virtual Machine* → *Virtualize* → *Linux* → pick the ISO
 3. Install Debian with the defaults. At *Software selection* leave the desktop off and tick **SSH server**.
-4. Log in, become root with `su -`, and run the install with `--listen 0.0.0.0`:
+4. Log in, become root with `su -`, and install with `--listen 0.0.0.0`:
    ```bash
    apt-get install -y curl
    curl -fsSL https://raw.githubusercontent.com/Rein033/dot-sim-p4/main/install.sh | bash -s -- --listen 0.0.0.0
@@ -86,18 +112,6 @@ Pick one of these. Each ends with the [install](#install) above.
      *Port Forwarding*: host port 8010 → guest port 8010) and open http://localhost:8010/.
    - Or set the network to *Bridged Adapter* and use the VM's IP (`ip -4 addr`).
 
-### Windows: WSL2
-
-In PowerShell as administrator:
-
-```powershell
-wsl --install -d Debian
-```
-
-Restart if it asks, open **Debian** from the Start menu, make a user, and run the [install](#install). WSL2 forwards
-`localhost`, so http://localhost:8010/ works in your Windows browser. Without systemd in WSL the installer starts
-Kode - Emu in the background; run the installer again after a reboot of WSL to start it again.
-
 ### Proxmox: an LXC container
 
 On the Proxmox host (change the ID, storage and bridge to yours):
@@ -105,7 +119,7 @@ On the Proxmox host (change the ID, storage and bridge to yours):
 ```bash
 pveam update && pveam download local debian-12-standard_12.12-1_amd64.tar.zst
 pct create 150 local:vztmpl/debian-12-standard_12.12-1_amd64.tar.zst \
-  --hostname dot-sim --cores 2 --memory 2048 --rootfs local-lvm:12 \
+  --hostname kode-emu --cores 2 --memory 2048 --rootfs local-lvm:12 \
   --net0 name=eth0,bridge=vmbr0,ip=dhcp --unprivileged 1 --features nesting=1
 pct start 150
 pct exec 150 -- bash -c "apt-get update && apt-get install -y curl && \
@@ -115,6 +129,8 @@ pct exec 150 -- bash -c "apt-get update && apt-get install -y curl && \
 `nesting=1` lets each Dot run in its own sandbox (bubblewrap). Then open `http://<the container's IP>:8010/`.
 
 ### Docker
+
+On Linux, or with Docker Desktop on Windows or a Mac (Intel Macs included):
 
 ```bash
 git clone https://github.com/Rein033/dot-sim-p4.git
@@ -143,7 +159,8 @@ There is one Dot: open the page on another device and you see the same Dot.
 
 ## Settings
 
-`/etc/dot-sim.env`, then `sudo systemctl restart dot-sim`:
+Linux and Windows (inside Debian): `/etc/dot-sim.env`, then `sudo systemctl restart dot-sim`.
+macOS: `~/.kode-emu-web/kode-emu.env`, then `launchctl kickstart -k gui/$(id -u)/com.github.rein033.kode-emu`.
 
 | Setting | Default | |
 | --- | --- | --- |
@@ -157,12 +174,16 @@ There is one Dot: open the page on another device and you see the same Dot.
 
 ## Update and remove
 
-```bash
-cd dot-sim-p4 && git pull && sudo ./install.sh     # update; also fetches a newer kodeOS when Kode releases one
-sudo ./uninstall.sh                                 # remove the service, /opt/dot-sim and the dotsim user
-```
+To update, run the same install command again: finished steps are skipped, the page is refreshed and a newer kodeOS
+is fetched when Kode releases one.
 
-The log: `journalctl -u dot-sim -f`. A Dot's own log, while it runs: `/opt/dot-sim/run/<id>/run.log`.
+| | Remove | Log |
+| --- | --- | --- |
+| Linux | `sudo ./uninstall.sh` (from a clone) | `journalctl -u dot-sim -f` |
+| macOS | `./install-mac.sh --uninstall` | `~/.kode-emu-web/run/kode-emu.log` |
+| Windows | `wsl --unregister Debian` removes Debian with everything in it; delete *Kode - Emu* from the Start menu | `wsl -d Debian -u root -- journalctl -u dot-sim -f` |
+
+A Dot's own log, while it runs: `run/<id>/run.log` in the install folder.
 
 ## How it works
 
@@ -173,7 +194,7 @@ browser ──► dotsim.py (:8010) ──► kode-emu run (127.0.0.1:91xx, in b
              └─ apps.kode.diy ──► the .bin ──► kode-emu's mailbox ──► kodeOS adopts the app
 ```
 
-`install.sh` puts everything in `/opt/dot-sim`:
+The installers put everything in one folder (`/opt/dot-sim` on Linux, `~/.kode-emu-web` on a Mac):
 
 | | Where it comes from |
 | --- | --- |
@@ -190,7 +211,11 @@ browser ──► dotsim.py (:8010) ──► kode-emu run (127.0.0.1:91xx, in b
 - **`bwrap: ... Operation not permitted`** in a container: turn on nesting (Proxmox `--features nesting=1`), or set
   `DOTSIM_SANDBOX=off`.
 - **Cannot reach it from another computer**: install with `--listen 0.0.0.0`, and check the VM's network
-  (see [A virtual machine](#a-virtual-machine-windows-macos-or-linux)).
+  (see [A virtual machine](#a-virtual-machine)).
+- **Arch in an unprivileged LXC container: `Landlock is not supported`**: pacman's own sandbox; add `DisableSandbox`
+  under `[options]` in `/etc/pacman.conf`.
+- **Windows: the page does not open after a restart**: start *Kode - Emu* from the Start menu; it wakes WSL.
+- **Mac: `esp-emu runs on Apple silicon Macs only`**: on an Intel Mac use [Docker](#docker) or a [VM](#a-virtual-machine).
 - **The app catalogue says it cannot reach apps.kode.diy**: the machine needs internet (HTTPS to `api.kode.diy` and
   `cdn.kode.diy`).
 

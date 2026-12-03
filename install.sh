@@ -61,7 +61,7 @@ elif command -v dnf >/dev/null; then
   dnf install -y -q ca-certificates curl git unzip gcc gcc-c++ make pkgconf-pkg-config \
     python3 python3-aiohttp bubblewrap util-linux procps-ng mtools shadow-utils >/dev/null
 elif command -v pacman >/dev/null; then
-  pacman -Sy --noconfirm --needed --quiet ca-certificates curl git unzip base-devel \
+  pacman -Syu --noconfirm --needed --quiet ca-certificates curl git unzip base-devel \
     python python-aiohttp bubblewrap util-linux procps-ng mtools >/dev/null
 else
   die "no apt-get, dnf or pacman here: install git, curl, unzip, a C compiler, python3 with aiohttp, mtools and bubblewrap, then run this again with DOTSIM_SKIP_PACKAGES=1"
