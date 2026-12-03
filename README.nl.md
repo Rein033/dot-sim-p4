@@ -106,7 +106,7 @@ docker compose up -d --build
 - Er wordt niets bewaard: elke boot begint met een verse kodeOS.
 
 Instellingen staan in `/etc/dot-sim.env` (zie de [tabel](README.md#settings)); daarna
-`sudo systemctl restart dot-sim`. Bijwerken: `git pull && sudo ./install.sh`. Verwijderen: `sudo ./uninstall.sh`.
+`sudo systemctl restart dot-sim`. Bijwerken (haalt ook een nieuwere kodeOS op als Kode die uitbrengt): `git pull && sudo ./install.sh`. Verwijderen: `sudo ./uninstall.sh`.
 
 ## Licenties
 

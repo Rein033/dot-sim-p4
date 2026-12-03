@@ -158,7 +158,7 @@ There is one Dot: open the page on another device and you see the same Dot.
 ## Update and remove
 
 ```bash
-cd dot-sim-p4 && git pull && sudo ./install.sh     # update; finished steps are skipped
+cd dot-sim-p4 && git pull && sudo ./install.sh     # update; also fetches a newer kodeOS when Kode releases one
 sudo ./uninstall.sh                                 # remove the service, /opt/dot-sim and the dotsim user
 ```
 
@@ -168,7 +168,7 @@ The log: `journalctl -u dot-sim -f`. A Dot's own log, while it runs: `/opt/dot-s
 
 ```
 browser ──► dotsim.py (:8010) ──► kode-emu run (127.0.0.1:91xx, in bubblewrap)
-             │  the page            ├── esp-emu: ESP32-P4 running kodeOS 0.1.5
+             │  the page            ├── esp-emu: ESP32-P4 running the latest kodeOS
              │  /s/<id>/ proxy      └── esp-emu: ESP32-C5 running kode_slave_c5 (Wi-Fi, Bluetooth)
              └─ apps.kode.diy ──► the .bin ──► kode-emu's mailbox ──► kodeOS adopts the app
 ```
@@ -177,10 +177,10 @@ browser ──► dotsim.py (:8010) ──► kode-emu run (127.0.0.1:91xx, in b
 
 | | Where it comes from |
 | --- | --- |
-| `kode-emu/` | [kodediy/kode-emu](https://github.com/kodediy/kode-emu) v0.4.0, built with Rust, plus [one small patch](patches/kode-emu-mailbox.patch): the page's *Install app* uses the mailbox instead of the console, which loses long lines in the emulator |
+| `kode-emu/` | [kodediy/kode-emu](https://github.com/kodediy/kode-emu) v0.4.0, built with Rust, plus [two small fixes to its page](patches/kode-emu-web.patch): *Install app* uses the mailbox instead of the console (which loses long lines in the emulator), and the console keeps its height in the *Settings* panel |
 | `tools/esp-emu-1.3.0/` | Espressif's [esp-emulator](https://github.com/espressif/esp-emulator) installer |
-| `tools/kode_c5-v0.1.2/` | The C5's firmware, [kodediy/kode_slave_c5](https://github.com/kodediy/kode_slave_c5) v0.1.2, prebuilt in this repository's [release](https://github.com/Rein033/dot-sim-p4/releases/tag/c5-v0.1.2) so you need no ESP-IDF |
-| `fw/kodeos-merged.bin` | The official [kodeOS v0.1.5 release](https://github.com/kodediy/KodeOS/releases/tag/v0.1.5) (checksum checked), laid out as one 32 MB flash |
+| `tools/kode_c5-v0.1.4/` | The C5's firmware, [kodediy/kode_slave_c5](https://github.com/kodediy/kode_slave_c5) v0.1.4, prebuilt in this repository's [release](https://github.com/Rein033/dot-sim-p4/releases/tag/c5-v0.1.4) so you need no ESP-IDF |
+| `fw/kodeos-<version>.bin` | The latest official [kodeOS release](https://github.com/kodediy/KodeOS/releases) (checksum checked), laid out as one 32 MB flash the way its own `flash.sh` writes it. Pin one with `sudo DOTSIM_KODEOS=0.1.5 ./install.sh` |
 | `app/` | This repository's `server/` and `web/` |
 
 ## Troubleshooting

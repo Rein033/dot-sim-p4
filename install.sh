@@ -21,10 +21,10 @@ REPO="${DOTSIM_REPO:-https://github.com/Rein033/dot-sim-p4.git}"
 ROOT="${DOTSIM_ROOT:-/opt/dot-sim}"
 KODE_EMU_TAG="v0.4.0"
 ESP_EMU_VERSION="1.3.0"
-KODEOS_VERSION="0.1.5"
-C5_VERSION="v0.1.2"
+KODEOS_VERSION="${DOTSIM_KODEOS:-latest}"   # or a version such as 0.1.5
+C5_VERSION="v0.1.4"   # kodeOS 0.1.6 and its SDK want kode_c5 0.1.4 or later; 0.1.5 runs with it too
 C5_URL="${DOTSIM_C5_URL:-https://github.com/Rein033/dot-sim-p4/releases/download/c5-${C5_VERSION}/kode_c5-${C5_VERSION}.tar.gz}"
-C5_SHA256="26341d4d11e96820cedfc0d85ac410b12dc37433839b8136e6bdb09cf2f6413d"
+C5_SHA256="68d95f51b45ea69286965cdb664b11fad790ef21376237b3b42759f70a8db8db"
 ESP_EMU_INSTALLER="https://raw.githubusercontent.com/espressif/esp-emulator/main/install.sh"
 
 LISTEN="127.0.0.1"
@@ -79,9 +79,9 @@ step "kode-emu $KODE_EMU_TAG (Kode's emulator, GPL-3.0)"
 if [ ! -d "$ROOT/kode-emu/.git" ]; then
   git clone -q --branch "$KODE_EMU_TAG" --depth 1 https://github.com/kodediy/kode-emu.git "$ROOT/kode-emu"
 fi
-if ! git -C "$ROOT/kode-emu" apply --reverse --check "$SRC/patches/kode-emu-mailbox.patch" 2>/dev/null; then
-  git -C "$ROOT/kode-emu" apply "$SRC/patches/kode-emu-mailbox.patch"
-fi
+# The page's fixes (patches/kode-emu-web.patch), on a clean web/ so an update applies the newest set.
+git -C "$ROOT/kode-emu" checkout -q -- web
+git -C "$ROOT/kode-emu" apply "$SRC/patches/kode-emu-web.patch"
 if [ ! -x "$ROOT/kode-emu/target/release/kode-emu" ]; then
   echo "building (a few minutes the first time) ..."
   (cd "$ROOT/kode-emu" && cargo build --release -q)
@@ -104,30 +104,45 @@ if [ ! -f "$C5/merged-binary.bin" ] || [ ! -f "$C5/kode_c5.elf" ]; then
   rm -f "$ROOT/src/c5.tar.gz"
 fi
 
+if [ "$KODEOS_VERSION" = "latest" ]; then
+  KODEOS_VERSION="$(curl -fsSL https://api.github.com/repos/kodediy/KodeOS/releases/latest \
+    | python3 -c 'import json,sys; print(json.load(sys.stdin)["tag_name"].lstrip("v"))')" \
+    || die "could not ask GitHub for kodeOS's latest release"
+fi
 step "kodeOS $KODEOS_VERSION (the official release, GPL-3.0)"
-FW="$ROOT/fw/kodeos-merged.bin"
+FW="$ROOT/fw/kodeos-$KODEOS_VERSION.bin"
 if [ ! -f "$FW" ]; then
   T="$(mktemp -d)"
   base="https://github.com/kodediy/KodeOS/releases/download/v$KODEOS_VERSION"
   curl -fsSL "$base/kodeos-factory-v$KODEOS_VERSION.zip" -o "$T/f.zip"
   curl -fsSL "$base/SHA256SUMS.txt" -o "$T/SHA256SUMS.txt"
   want="$(grep " kodeos-factory-v$KODEOS_VERSION.zip" "$T/SHA256SUMS.txt" | cut -d' ' -f1)"
+  [ -n "$want" ] || die "kodeOS $KODEOS_VERSION has no checksum for its factory zip"
   echo "$want  $T/f.zip" | sha256sum -c --quiet - || die "kodeOS's checksum does not match"
   unzip -q "$T/f.zip" -d "$T"
-  # One 32 MB flash image, as the factory's flash.sh writes it onto an erased chip.
+  # One 32 MB flash image, laid out as the release's own flash.sh writes it onto an erased chip
+  # (its `write-flash --erase-all` list: offset, file).
   python3 -I - "$T/kodeos-factory-v$KODEOS_VERSION" "$FW.new" <<'PY'
-import sys
+import re, sys
 d, out = sys.argv[1], sys.argv[2]
+sh = open(f"{d}/flash.sh").read()
+block = sh[sh.rindex("--erase-all"):]
+block = block[:block.index("\nfi")] if "\nfi" in block else block
+parts = re.findall(r"(0x[0-9A-Fa-f]+)\s+([\w.-]+\.bin)", block)
+if not any(n == "kodeos.bin" for _, n in parts):
+    sys.exit("flash.sh does not list kodeos.bin: the release's layout changed")
 img = bytearray(b"\xff" * 0x2000000)
-for off, name in [(0x2000, "bootloader.bin"), (0x8000, "partition-table.bin"), (0x1B000, "ota_data_initial.bin"),
-                  (0x20000, "kodeos.bin"), (0xC40000, "apps.bin"), (0x1800000, "storage.bin")]:
+for off, name in parts:
     b = open(f"{d}/{name}", "rb").read()
-    img[off:off + len(b)] = b
+    img[int(off, 16):int(off, 16) + len(b)] = b
+    print(f"  {off:>10}  {name}")
 open(out, "wb").write(img)
 PY
   mv "$FW.new" "$FW"
   rm -rf "$T"
 fi
+ln -sfn "kodeos-$KODEOS_VERSION.bin" "$ROOT/fw/kodeos-merged.bin"
+echo "$KODEOS_VERSION" > "$ROOT/fw/VERSION"
 
 step "Dot Sim"
 rm -rf "$ROOT/app.new"; mkdir -p "$ROOT/app.new"
@@ -145,9 +160,12 @@ DOTSIM_IDLE_S=1800
 DOTSIM_MAX_LIFE_S=0
 DOTSIM_SANDBOX=auto
 DOTSIM_WIFI=on
+DOTSIM_C5=$C5
 EOF
 else
   sed -i -E "s|^DOTSIM_HOST=.*|DOTSIM_HOST=$LISTEN|; s|^DOTSIM_PORT=.*|DOTSIM_PORT=$PORT|" /etc/dot-sim.env
+  if grep -q '^DOTSIM_C5=' /etc/dot-sim.env; then sed -i -E "s|^DOTSIM_C5=.*|DOTSIM_C5=$C5|" /etc/dot-sim.env
+  else echo "DOTSIM_C5=$C5" >> /etc/dot-sim.env; fi
 fi
 chown -R dotsim:dotsim "$ROOT/run"
 

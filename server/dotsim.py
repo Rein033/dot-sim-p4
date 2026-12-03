@@ -33,11 +33,14 @@ ROOT = Path(os.environ.get("DOTSIM_ROOT", "/opt/dot-sim"))
 STATIC = Path(os.environ.get("DOTSIM_WEB", Path(__file__).resolve().parent.parent / "web"))
 RUN = ROOT / "run"
 FIRMWARE = Path(os.environ.get("DOTSIM_FIRMWARE", ROOT / "fw" / "kodeos-merged.bin"))
-KODEOS_VERSION = "0.1.5"
+try:
+    KODEOS_VERSION = (ROOT / "fw" / "VERSION").read_text().strip()
+except OSError:
+    KODEOS_VERSION = "?"
 KS = os.environ.get("DOTSIM_KODE_EMU", str(ROOT / "kode-emu" / "target" / "release" / "kode-emu"))
 TOOLS = os.environ.get("DOTSIM_TOOLS", str(ROOT / "tools"))
 ESP_EMU = os.environ.get("DOTSIM_ESP_EMU", f"{TOOLS}/esp-emu-1.3.0/esp-emu")
-C5_DIR = os.environ.get("DOTSIM_C5", f"{TOOLS}/kode_c5-v0.1.2")
+C5_DIR = os.environ.get("DOTSIM_C5", f"{TOOLS}/kode_c5-v0.1.4")
 WIFI = os.environ.get("DOTSIM_WIFI", "on") != "off"
 SANDBOX = os.environ.get("DOTSIM_SANDBOX", "auto")
 HOST = os.environ.get("DOTSIM_HOST", "127.0.0.1")
