@@ -19,8 +19,7 @@ Kode - Emu adds the part around it:
   install an app on the Dot in one click;
 - your own `kode-sdk` app: *⚙ Settings* → *Install app (.bin)* on the Dot.
 
-> A community project, built on Kode's own [kode-emu](https://github.com/kodediy/kode-emu). The name Kode - Emu is used
-> with Kode's permission. See [Credits](#credits-and-licenses).
+> A community project, built on Kode's own [kode-emu](https://github.com/kodediy/kode-emu).
 
 ## What you need
 
@@ -208,5 +207,5 @@ Kode - Emu's own code (`server/`, `web/`, the scripts) is **GPL-3.0** ([LICENSE]
   author.
 - Lottie (lottie-web, MIT) and the Outfit font (OFL) are loaded from cdnjs and Google Fonts.
 
-"Kode", "Kode Dot", "kodeOS" and "Kody" are trademarks of Kode. The name Kode - Emu is used with Kode's permission;
+"Kode", "Kode Dot", "kodeOS" and "Kody" are trademarks of Kode.
 see Kode's [trademark policy](https://github.com/kodediy/.github/blob/main/TRADEMARKS.md).
