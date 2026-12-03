@@ -27,6 +27,17 @@ MASK = sum(1 << g for g in MAKER_GPIOS)
 def find_cosim_port(flash: Path):
     """The --cosim-tcp port of the ESP32-P4's esp-emu that runs this flash image, or None."""
     want = str(flash).encode()
+    if not os.path.isdir("/proc"):  # macOS: no /proc, ask ps
+        import subprocess
+        out = subprocess.run(["ps", "-axww", "-o", "args="], capture_output=True).stdout
+        for line in out.splitlines():
+            args = line.split()
+            if b"esp32p4" in args and want in args and b"--cosim-tcp" in args:
+                try:
+                    return int(args[args.index(b"--cosim-tcp") + 1].rsplit(b":", 1)[1])
+                except (ValueError, IndexError):
+                    return None
+        return None
     for pid in os.listdir("/proc"):
         if not pid.isdigit():
             continue
