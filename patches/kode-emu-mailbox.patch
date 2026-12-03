@@ -1,0 +1,33 @@
+From 2966751ba9d6ccc1342401ec01f097c2a444e932 Mon Sep 17 00:00:00 2001
+From: Rein033 <Rein033@users.noreply.github.com>
+Date: Thu, 3 Dec 2026 12:47:43 +0000
+Subject: [PATCH] fix(web): install .bin via mailbox path, not console
+
+---
+ web/sim.js | 8 ++++++--
+ 1 file changed, 6 insertions(+), 2 deletions(-)
+
+diff --git a/web/sim.js b/web/sim.js
+index 12d9553..36085b3 100644
+--- a/web/sim.js
++++ b/web/sim.js
+@@ -255,10 +255,14 @@ $("app").onchange = async () => {
+   if (!file) return;
+   log(`[kode-emu] uploading ${file.name} (${Math.round(file.size / 1024)} KB)…`);
+   try {
+-    const r = await fetch("api/install", { method: "POST", body: file,
++    // The console app-install is unreliable on the emulator: the long install
++    // line loses its tail on the shared console and kodeOS never says ready.
++    // The mailbox path writes the image straight into app_pending over
++    // esp-emu's control port and resets, so it needs no console and always lands.
++    const r = await fetch("api/mailbox", { method: "POST", body: file,
+                                            headers: { "Content-Type": "application/octet-stream" } });
+     const j = await r.json();
+-    log(j.ok ? `[kode-emu] ${file.name} installed; kodeOS starts it`
++    log(j.ok ? `[kode-emu] ${file.name} installed (${j.bytes} bytes); the Kode Dot resets and adds it to Apps`
+              : `[kode-emu] could not install ${file.name}: ${j.error}`);
+   } catch (err) {
+     log(`[kode-emu] could not upload ${file.name}: ${err}`);
+-- 
+2.39.5
+

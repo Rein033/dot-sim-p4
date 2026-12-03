@@ -1,0 +1,7 @@
+services:
+  dot-sim:
+    build: .
+    image: dot-sim
+    restart: unless-stopped
+    ports:
+      - "127.0.0.1:8010:8010"   # only this machine; use "8010:8010" to open it to your network

@@ -1,0 +1,191 @@
+#!/usr/bin/env bash
+# Dot Sim installer: a Kode Dot in your browser, on a real ESP32-P4 emulation.
+#
+# On Debian 12/13 or Ubuntu 22.04+ (a VM, a Proxmox LXC container, WSL2 or bare metal), as root:
+#
+#   curl -fsSL https://raw.githubusercontent.com/Rein033/dot-sim-p4/main/install.sh | sudo bash
+#
+# or from a clone:  sudo ./install.sh
+#
+# Then open http://localhost:8010/
+#
+# Options:
+#   --listen ADDR   where the page listens (default 127.0.0.1; 0.0.0.0 to open it from other machines)
+#   --port N        the page's port (default 8010)
+#   --no-service    install only, start nothing (for Docker; run server/dotsim.py yourself)
+#
+# Run it again to update: finished steps are skipped, the app files are refreshed.
+set -euo pipefail
+
+REPO="${DOTSIM_REPO:-https://github.com/Rein033/dot-sim-p4.git}"
+ROOT="${DOTSIM_ROOT:-/opt/dot-sim}"
+KODE_EMU_TAG="v0.4.0"
+ESP_EMU_VERSION="1.3.0"
+KODEOS_VERSION="0.1.5"
+C5_VERSION="v0.1.2"
+C5_URL="${DOTSIM_C5_URL:-https://github.com/Rein033/dot-sim-p4/releases/download/c5-${C5_VERSION}/kode_c5-${C5_VERSION}.tar.gz}"
+C5_SHA256="26341d4d11e96820cedfc0d85ac410b12dc37433839b8136e6bdb09cf2f6413d"
+ESP_EMU_INSTALLER="https://raw.githubusercontent.com/espressif/esp-emulator/main/install.sh"
+
+LISTEN="127.0.0.1"
+PORT="8010"
+SERVICE=1
+while [ $# -gt 0 ]; do
+  case "$1" in
+    --listen) LISTEN="$2"; shift 2 ;;
+    --port) PORT="$2"; shift 2 ;;
+    --no-service) SERVICE=0; shift ;;
+    -h|--help) sed -n '2,20p' "$0"; exit 0 ;;
+    *) echo "unknown option: $1" >&2; exit 2 ;;
+  esac
+done
+
+step() { printf '\n\033[1;34m==>\033[0m \033[1m%s\033[0m\n' "$*"; }
+die() { printf '\033[1;31merror:\033[0m %s\n' "$*" >&2; exit 1; }
+
+[ "$(id -u)" -eq 0 ] || die "run as root (sudo ./install.sh)"
+command -v apt-get >/dev/null || die "this installer needs Debian or Ubuntu (apt-get)"
+case "$(uname -m)" in x86_64|amd64|aarch64|arm64) ;; *) die "esp-emu runs on x86_64 and aarch64 only, not $(uname -m)" ;; esac
+
+step "Packages"
+export DEBIAN_FRONTEND=noninteractive
+apt-get update -qq
+apt-get install -y -qq --no-install-recommends \
+  ca-certificates curl git unzip build-essential pkg-config \
+  python3 python3-aiohttp bubblewrap util-linux procps mtools >/dev/null
+
+id dotsim >/dev/null 2>&1 || useradd --system --home-dir "$ROOT" --shell /usr/sbin/nologin dotsim
+mkdir -p "$ROOT"/{tools,fw,run,src}
+
+# The source of this installer: the folder it runs from, or a fresh clone.
+HERE="$(cd "$(dirname "${BASH_SOURCE[0]:-$0}")" 2>/dev/null && pwd || true)"
+if [ -n "$HERE" ] && [ -f "$HERE/server/dotsim.py" ]; then
+  SRC="$HERE"
+else
+  step "Fetching Dot Sim"
+  if [ -d "$ROOT/src/dot-sim/.git" ]; then git -C "$ROOT/src/dot-sim" pull -q --ff-only
+  else git clone -q --depth 1 "$REPO" "$ROOT/src/dot-sim"; fi
+  SRC="$ROOT/src/dot-sim"
+fi
+
+step "Rust (to build kode-emu)"
+export RUSTUP_HOME="$ROOT/rustup" CARGO_HOME="$ROOT/cargo"
+if [ ! -x "$CARGO_HOME/bin/cargo" ]; then
+  curl -fsSL https://sh.rustup.rs | sh -s -- -y -q --profile minimal --default-toolchain stable --no-modify-path
+fi
+export PATH="$CARGO_HOME/bin:$PATH"
+
+step "kode-emu $KODE_EMU_TAG (Kode's emulator, GPL-3.0)"
+if [ ! -d "$ROOT/kode-emu/.git" ]; then
+  git clone -q --branch "$KODE_EMU_TAG" --depth 1 https://github.com/kodediy/kode-emu.git "$ROOT/kode-emu"
+fi
+if ! git -C "$ROOT/kode-emu" apply --reverse --check "$SRC/patches/kode-emu-mailbox.patch" 2>/dev/null; then
+  git -C "$ROOT/kode-emu" apply "$SRC/patches/kode-emu-mailbox.patch"
+fi
+if [ ! -x "$ROOT/kode-emu/target/release/kode-emu" ]; then
+  echo "building (a few minutes the first time) ..."
+  (cd "$ROOT/kode-emu" && cargo build --release -q)
+fi
+
+step "esp-emu $ESP_EMU_VERSION (Espressif's ESP32 emulator)"
+if [ ! -x "$ROOT/tools/esp-emu-$ESP_EMU_VERSION/esp-emu" ]; then
+  mkdir -p "$ROOT/tools/esp-emu-$ESP_EMU_VERSION"
+  curl -fsSL "$ESP_EMU_INSTALLER" | sh -s -- --version "$ESP_EMU_VERSION" --bin-dir "$ROOT/tools/esp-emu-$ESP_EMU_VERSION" >/dev/null
+fi
+"$ROOT/tools/esp-emu-$ESP_EMU_VERSION/esp-emu" --version 2>/dev/null | tail -1
+
+step "The C5's firmware (kode_slave_c5 $C5_VERSION, Apache-2.0)"
+C5="$ROOT/tools/kode_c5-$C5_VERSION"
+if [ ! -f "$C5/merged-binary.bin" ] || [ ! -f "$C5/kode_c5.elf" ]; then
+  mkdir -p "$C5"
+  curl -fsSL "$C5_URL" -o "$ROOT/src/c5.tar.gz"
+  echo "$C5_SHA256  $ROOT/src/c5.tar.gz" | sha256sum -c --quiet - || die "the C5 firmware's checksum does not match"
+  tar xzf "$ROOT/src/c5.tar.gz" -C "$C5" --strip-components=1
+  rm -f "$ROOT/src/c5.tar.gz"
+fi
+
+step "kodeOS $KODEOS_VERSION (the official release, GPL-3.0)"
+FW="$ROOT/fw/kodeos-merged.bin"
+if [ ! -f "$FW" ]; then
+  T="$(mktemp -d)"
+  base="https://github.com/kodediy/KodeOS/releases/download/v$KODEOS_VERSION"
+  curl -fsSL "$base/kodeos-factory-v$KODEOS_VERSION.zip" -o "$T/f.zip"
+  curl -fsSL "$base/SHA256SUMS.txt" -o "$T/SHA256SUMS.txt"
+  want="$(grep " kodeos-factory-v$KODEOS_VERSION.zip" "$T/SHA256SUMS.txt" | cut -d' ' -f1)"
+  echo "$want  $T/f.zip" | sha256sum -c --quiet - || die "kodeOS's checksum does not match"
+  unzip -q "$T/f.zip" -d "$T"
+  # One 32 MB flash image, as the factory's flash.sh writes it onto an erased chip.
+  python3 -I - "$T/kodeos-factory-v$KODEOS_VERSION" "$FW.new" <<'PY'
+import sys
+d, out = sys.argv[1], sys.argv[2]
+img = bytearray(b"\xff" * 0x2000000)
+for off, name in [(0x2000, "bootloader.bin"), (0x8000, "partition-table.bin"), (0x1B000, "ota_data_initial.bin"),
+                  (0x20000, "kodeos.bin"), (0xC40000, "apps.bin"), (0x1800000, "storage.bin")]:
+    b = open(f"{d}/{name}", "rb").read()
+    img[off:off + len(b)] = b
+open(out, "wb").write(img)
+PY
+  mv "$FW.new" "$FW"
+  rm -rf "$T"
+fi
+
+step "Dot Sim"
+rm -rf "$ROOT/app.new"; mkdir -p "$ROOT/app.new"
+cp -r "$SRC/server" "$SRC/web" "$ROOT/app.new/"
+rm -rf "$ROOT/app"; mv "$ROOT/app.new" "$ROOT/app"
+if [ ! -f /etc/dot-sim.env ]; then
+  cat > /etc/dot-sim.env <<EOF
+# Dot Sim settings (see the top of $ROOT/app/server/dotsim.py). Restart after a change:
+#   systemctl restart dot-sim
+DOTSIM_HOST=$LISTEN
+DOTSIM_PORT=$PORT
+DOTSIM_ROOT=$ROOT
+DOTSIM_MAX=1
+DOTSIM_IDLE_S=1800
+DOTSIM_MAX_LIFE_S=0
+DOTSIM_SANDBOX=auto
+DOTSIM_WIFI=on
+EOF
+else
+  sed -i -E "s|^DOTSIM_HOST=.*|DOTSIM_HOST=$LISTEN|; s|^DOTSIM_PORT=.*|DOTSIM_PORT=$PORT|" /etc/dot-sim.env
+fi
+chown -R dotsim:dotsim "$ROOT/run"
+
+if [ "$SERVICE" -eq 0 ]; then
+  echo; echo "Installed. Start it with:  sudo -u dotsim env \$(cat /etc/dot-sim.env | grep -v '^#' | xargs) python3 $ROOT/app/server/dotsim.py"
+  exit 0
+fi
+
+if [ -d /run/systemd/system ]; then
+  cat > /etc/systemd/system/dot-sim.service <<EOF
+[Unit]
+Description=Dot Sim: a Kode Dot in your browser (kode-emu)
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+User=dotsim
+EnvironmentFile=/etc/dot-sim.env
+Environment=PYTHONUNBUFFERED=1
+ExecStart=/usr/bin/python3 $ROOT/app/server/dotsim.py
+Restart=on-failure
+KillMode=mixed
+
+[Install]
+WantedBy=multi-user.target
+EOF
+  systemctl daemon-reload
+  systemctl enable -q dot-sim
+  systemctl restart dot-sim
+  sleep 2
+  systemctl is-active -q dot-sim || { journalctl -u dot-sim -n 30 --no-pager; die "dot-sim did not start"; }
+else
+  echo "No systemd here: starting it in the background (log in $ROOT/run/dotsim.log)."
+  pkill -u dotsim -f app/server/dotsim.py 2>/dev/null || true
+  su -s /bin/sh dotsim -c "env \$(grep -v '^#' /etc/dot-sim.env | xargs) PYTHONUNBUFFERED=1 nohup python3 $ROOT/app/server/dotsim.py >> $ROOT/run/dotsim.log 2>&1 &"
+  sleep 2
+fi
+
+host="localhost"; [ "$LISTEN" = "127.0.0.1" ] || host="$(hostname -I 2>/dev/null | awk '{print $1}')"
+printf '\n\033[1;32mDot Sim is running:\033[0m  http://%s:%s/\n' "$host" "$PORT"
+[ "$LISTEN" = "127.0.0.1" ] && echo "(only from this machine; reinstall with --listen 0.0.0.0 to open it from your network)"
