@@ -15,7 +15,7 @@
     --muted: #6E6A64; --muted2: #4A4742; --yellow: #FFAC00; --blue: #028AC2; --blue-d: #016F9C;
     --red: #C8402C; --green: #2E9D5B; --dark: #191919; --on-dark: #E8E8E8; --soft: rgba(0,0,0,.06);
     --r: 18px; --shadow: 0 1px 2px rgba(0,0,0,.06), 0 8px 24px rgba(0,0,0,.06);
-    --h: calc(100svh - 118px);
+    --h: calc(100svh - 104px);
   }
   * { box-sizing: border-box; }
   html { -webkit-text-size-adjust: 100%; }
@@ -40,8 +40,8 @@
   button.off:hover { background: #333; }
 
   /* layout */
-  main { display: grid; grid-template-columns: minmax(0, 1fr) 400px; gap: 24px; padding: 4px 28px 28px; max-width: 1480px; margin: 0 auto; }
-  .stage { background: var(--card); border: 1px solid var(--line); border-radius: var(--r); box-shadow: var(--shadow); height: var(--h); min-height: 560px; max-height: 1000px; position: relative; overflow: hidden; display: flex; align-items: center; justify-content: center; }
+  main { display: grid; grid-template-columns: minmax(0, 1fr) 400px; gap: 24px; padding: 4px 28px 16px; max-width: 1480px; margin: 0 auto; }
+  .stage { background: var(--card); border: 1px solid var(--line); border-radius: var(--r); box-shadow: var(--shadow); height: var(--h); min-height: 340px; max-height: 860px; position: relative; overflow: hidden; display: flex; align-items: center; justify-content: center; }
   .stage iframe { position: absolute; inset: 0; width: 100%; height: 100%; border: 0; background: var(--bg); }
   .start { display: flex; flex-direction: column; align-items: center; gap: 16px; padding: 30px; text-align: center; max-width: 560px; }
   .screen { width: 240px; aspect-ratio: 410 / 502; background: #191919; border-radius: 28px; border: 10px solid #2b2b2b; overflow: hidden; box-shadow: 0 18px 40px rgba(0,0,0,.20); }
@@ -58,7 +58,7 @@
   .bar .tag { background: rgba(25,25,25,.85); color: var(--on-dark); border-radius: 99px; padding: 5px 12px; font-size: 13.5px; }
 
   /* side panel */
-  aside { background: var(--card); border: 1px solid var(--line); border-radius: var(--r); box-shadow: var(--shadow); height: var(--h); min-height: 560px; max-height: 1000px; display: flex; flex-direction: column; overflow: hidden; }
+  aside { background: var(--card); border: 1px solid var(--line); border-radius: var(--r); box-shadow: var(--shadow); height: var(--h); min-height: 340px; max-height: 860px; display: flex; flex-direction: column; overflow: hidden; }
   .tabs { display: flex; gap: 4px; padding: 10px 10px 0; }
   .tabs button { flex: 1; background: none; border: 0; border-radius: 12px; padding: 9px 10px; font-weight: 600; font-size: 15px; color: var(--muted); cursor: pointer; }
   .tabs button[aria-selected="true"] { background: var(--soft); color: var(--text); }
@@ -103,6 +103,18 @@
   a { color: var(--text); text-decoration-color: var(--blue); text-underline-offset: 3px; }
   footer { color: var(--muted); font-size: 13px; padding: 0 28px 28px; max-width: 1480px; margin: 0 auto; }
 
+  /* A low window: a slimmer header, so the whole Dot fits without scrolling. */
+  @media (max-height: 760px) and (min-width: 1001px) {
+    :root { --h: calc(100svh - 72px); }
+    header { padding: 8px 28px; }
+    .mascot { width: 38px; height: 38px; border-radius: 11px; }
+    .brand { font-size: 22px; }
+    .start { gap: 10px; padding: 16px; }
+    .screen { width: 150px; border-radius: 20px; border-width: 7px; }
+    h1 { font-size: 28px; }
+    .facts { display: none; }
+  }
+
   @media (max-width: 1000px) {
     :root { --h: auto; }
     main { grid-template-columns: minmax(0, 1fr); padding: 4px 12px 24px; gap: 14px; }
@@ -110,7 +122,7 @@
     footer { padding: 0 14px 24px; }
     .brand { font-size: 22px; }
     .pill:not(.chip) { display: none; }
-    .stage { height: 78svh; min-height: 520px; }
+    .stage { height: calc(100svh - 78px); min-height: 340px; max-height: 860px; }
     aside { height: 80svh; min-height: 480px; }
     h1 { font-size: 30px; }
     .screen { width: 200px; }

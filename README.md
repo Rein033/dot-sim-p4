@@ -198,7 +198,7 @@ The installers put everything in one folder (`/opt/dot-sim` on Linux, `~/.kode-e
 
 | | Where it comes from |
 | --- | --- |
-| `kode-emu/` | [kodediy/kode-emu](https://github.com/kodediy/kode-emu) v0.4.0, built with Rust, plus [two small fixes to its page](patches/kode-emu-web.patch): *Install app* uses the mailbox instead of the console (which loses long lines in the emulator), and the console keeps its height in the *Settings* panel |
+| `kode-emu/` | [kodediy/kode-emu](https://github.com/kodediy/kode-emu) v0.4.0, built with Rust, plus [small fixes to its page](patches/kode-emu-web.patch): *Install app* uses the mailbox instead of the console (which loses long lines in the emulator), the console keeps its height in the *Settings* panel, and the Dot stays scaled to the window on narrow screens |
 | `tools/esp-emu-1.3.0/` | Espressif's [esp-emulator](https://github.com/espressif/esp-emulator) installer |
 | `tools/kode_c5-v0.1.4/` | The C5's firmware, [kodediy/kode_slave_c5](https://github.com/kodediy/kode_slave_c5) v0.1.4, prebuilt in this repository's [release](https://github.com/Rein033/dot-sim-p4/releases/tag/c5-v0.1.4) so you need no ESP-IDF |
 | `fw/kodeos-<version>.bin` | The latest official [kodeOS release](https://github.com/kodediy/KodeOS/releases) (checksum checked), laid out as one 32 MB flash the way its own `flash.sh` writes it. Pin one with `sudo DOTSIM_KODEOS=0.1.5 ./install.sh` |

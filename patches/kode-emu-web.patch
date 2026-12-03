@@ -1,7 +1,7 @@
 From 2966751ba9d6ccc1342401ec01f097c2a444e932 Mon Sep 17 00:00:00 2001
 From: Rein033 <Rein033@users.noreply.github.com>
 Date: Thu, 3 Dec 2026 12:47:43 +0000
-Subject: [PATCH 1/2] fix(web): install .bin via mailbox path, not console
+Subject: [PATCH 1/3] fix(web): install .bin via mailbox path, not console
 
 ---
  web/sim.js | 8 ++++++--
@@ -35,7 +35,7 @@ index 12d9553..36085b3 100644
 From 74a044946c48f29f70e07f68193ad296ba6019e2 Mon Sep 17 00:00:00 2001
 From: Rein033 <Rein033@users.noreply.github.com>
 Date: Thu, 3 Dec 2026 14:28:59 +0000
-Subject: [PATCH 2/2] fix(web): keep the console its height in the settings
+Subject: [PATCH 2/3] fix(web): keep the console its height in the settings
  panel
 
 ---
@@ -58,6 +58,34 @@ index 7e457c6..bda8218 100644
    .embed #settings { display: none; }
  
    @media (max-width: 900px) {
+-- 
+2.39.5
+
+
+From a7ec8bc2604324d85a9837c1c2af92522ef9234b Mon Sep 17 00:00:00 2001
+From: Rein033 <Rein033@users.noreply.github.com>
+Date: Thu, 3 Dec 2026 15:35:40 +0000
+Subject: [PATCH 3/3] fix(web): keep the Dot scaled to the window below 900 px
+ wide
+
+---
+ web/index.html | 3 +++
+ 1 file changed, 3 insertions(+)
+
+diff --git a/web/index.html b/web/index.html
+index bda8218..2f5cd49 100644
+--- a/web/index.html
++++ b/web/index.html
+@@ -115,6 +115,9 @@
+ 
+   @media (max-width: 900px) {
+     main { flex-direction: column; height: auto; }
++    /* With the settings as an overlay the stage is all there is: keep it the window's height, so the Dot is
++       scaled to fit it instead of growing past the bottom. */
++    html:not(.embed) main { height: 100%; }
+     .side { flex-basis: auto; }
+     #log { max-height: 40vh; }
+   }
 -- 
 2.39.5
 
