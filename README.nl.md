@@ -20,6 +20,8 @@ Kode - Emu voegt eromheen toe:
 - **test-scenario's**: stappen (knoppen, tikken, console, batterij, beweging, SD, apps) die op de Dot worden
   afgespeeld, met een oordeel per stap en screenshots; zie [Test scenarios](README.md#test-scenarios);
 - de **Maker-module** op de header: zie welke GPIO's je app hoog of laag zet, en zet zelf de pinnen die hij leest;
+- de **Robotics-module**: apps op de Robotics SDK vinden hem zoals op het bord; zie motor A en B (-100 tot 100 %),
+  de servo-hoek, de stappen van een stappenmotor, zet de sensorpinnen en laat de H-brug in storing vallen;
   zie [Modules](README.md#modules);
 - je eigen `kode-sdk`-app: *⚙ Settings* → *Install app (.bin)* op de Dot.
 

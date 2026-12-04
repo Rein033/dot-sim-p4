@@ -522,6 +522,8 @@ async def api_modules_ws(request):
                     s.mods.plug(j["plug"])
                 if "pin" in j:
                     await s.mods.drive(int(j["pin"]), j.get("level"))
+                if j.get("fault"):
+                    asyncio.create_task(s.mods.fault())
             except (ValueError, TypeError) as e:
                 await ws.send_json({"error": str(e)})
     finally:

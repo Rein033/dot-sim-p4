@@ -134,6 +134,21 @@
   .sock .led.hi { background: #ffd23f; box-shadow: 0 0 10px #ffd23f, inset 0 0 0 2px rgba(0,0,0,.15); }
   .sock .led.lo { background: #3a3a3a; }
   .sock .hole { width: 12px; height: 12px; border-radius: 2px; background: #111; }
+  .rob { margin: 6px 0 10px; background: #1d3f73; border-radius: 14px; padding: 12px; color: #f3efe6; display: grid; grid-template-columns: 1fr 1fr; gap: 10px; box-shadow: inset 0 0 0 2px rgba(0,0,0,.15); }
+  .rob .cell { background: rgba(0,0,0,.18); border-radius: 10px; padding: 8px 10px; display: flex; flex-direction: column; gap: 6px; font: 600 11px/1.2 Outfit, system-ui, sans-serif; }
+  .rob .cell b { font-size: 12px; }
+  .rob .num { font: 700 15px/1 ui-monospace, Menlo, monospace; }
+  .rob .bar { position: relative; height: 10px; border-radius: 5px; background: rgba(255,255,255,.15); overflow: hidden; }
+  .rob .bar i { position: absolute; top: 0; bottom: 0; background: #ffd23f; transition: left .12s, width .12s; }
+  .rob .bar::after { content: ""; position: absolute; left: 50%; top: 0; bottom: 0; width: 1px; background: rgba(255,255,255,.6); }
+  .rob svg { width: 100%; height: 56px; }
+  .rob .wheel { transform-box: fill-box; transform-origin: center; }
+  .rob .sens { display: flex; gap: 4px; }
+  .rob .sens button, .rob .cell > button { flex: 1; border: 0; border-radius: 6px; padding: 5px 0; font: 700 10px/1 Outfit, system-ui, sans-serif; cursor: pointer; background: rgba(255,255,255,.18); color: #fff; }
+  .rob .sens button.hi { background: #ffd23f; color: #222; }
+  .rob .sens button.lo { background: #111; }
+  .rob .warn { color: #ff8a80; }
+  .rob .wide { grid-column: 1 / -1; flex-direction: row; justify-content: space-between; align-items: center; }
   .sock button { width: 100%; min-width: 0; border: 0; border-radius: 6px; padding: 4px 0; font: 700 9.5px/1 Outfit, system-ui, sans-serif; cursor: pointer; background: rgba(255,255,255,.18); color: #fff; }
   .sock button.hi { background: #ffd23f; color: #191919; }
   .sock button.lo { background: #111; color: #ddd; }
@@ -246,7 +261,26 @@
         </div>
         <p class="hint">In kode-sdk v0.1.6 a pin is its GPIO: <code>kode_pin_write(12, true)</code> lights IO12, <code>kode_pin_read(8)</code> reads IO8. Scenarios can do the same: <code>{"set_pin": 8, "level": true}</code>, <code>{"expect_pin": 12, "level": true}</code>.</p>
       </div>
-      <div class="modrow off"><div class="meta"><b>Robotics</b><small>Two motors, a servo, an I2C port: not emulated yet</small></div></div>
+      <div class="modrow" id="mod-robotics">
+        <div class="meta"><b>Robotics</b><small>Two motors, a servo, a stepper and four sensor pins, as the Robotics SDK drives them</small></div>
+        <button class="inst" id="robplug">Plug in</button>
+      </div>
+      <div id="robview" hidden>
+        <div class="rob">
+          <div class="cell"><b>Motor A <small>IO20/21</small></b><span class="num" id="rob-a">0 %</span><div class="bar"><i id="rob-abar"></i></div></div>
+          <div class="cell"><b>Motor B <small>IO13/14</small></b><span class="num" id="rob-b">0 %</span><div class="bar"><i id="rob-bbar"></i></div></div>
+          <div class="cell"><b>Servo <small>IO11</small></b>
+            <svg viewBox="0 0 120 64" aria-hidden="true"><path d="M10 60 A50 50 0 0 1 110 60" fill="none" stroke="rgba(255,255,255,.25)" stroke-width="6"/><line id="rob-arm" x1="60" y1="60" x2="60" y2="14" stroke="#ffd23f" stroke-width="5" stroke-linecap="round"/><circle cx="60" cy="60" r="6" fill="#fff"/></svg>
+            <span class="num" id="rob-servo">no pulse</span></div>
+          <div class="cell"><b>Stepper <small>on both bridges</small></b>
+            <svg viewBox="0 0 120 64" aria-hidden="true"><g id="rob-wheel" class="wheel"><circle cx="60" cy="32" r="26" fill="none" stroke="rgba(255,255,255,.35)" stroke-width="5"/><line x1="60" y1="32" x2="60" y2="8" stroke="#ffd23f" stroke-width="5" stroke-linecap="round"/></g></svg>
+            <span class="num" id="rob-step">0 steps</span></div>
+          <div class="cell"><b>Sensors <small>tap: free, high, low</small></b><div class="sens" id="rob-sens"></div></div>
+          <div class="cell"><b>H-bridge</b><span id="rob-bridge">asleep</span><button id="rob-fault" title="nFAULT low for 300 ms, as when the AT8833 overheats">Trip a fault</button></div>
+          <div class="cell wide"><span id="robstate">…</span><span>upright, chip on the screen side</span></div>
+        </div>
+        <p class="hint">Apps that use <a href="https://docs.kode.diy/modules/robotics" target="_blank" rel="noopener">the Robotics SDK</a> find it as on the board (<code>Robotics on J3, upright</code>). The motors are read from the bridge's inputs (20 kHz PWM, summed every 100 ms of the Dot's time); a stepper's steps from its coils, 400 half steps a turn for a 1.8° motor. Scenarios: <code>{"module": "robotics"}</code>, <code>{"expect_motor": "a", "duty": 60}</code>, <code>{"expect_servo": 90}</code>, <code>{"expect_steps": 50}</code>, <code>{"fault": true}</code>.</p>
+      </div>
       <div class="modrow off"><div class="meta"><b>Mesh</b><small>LoRa and GNSS: not emulated yet</small></div></div>
       <div class="modrow off"><div class="meta"><b>Camera</b><small>5 MP camera: esp-emu has no camera input for it yet</small></div></div>
       <div class="modrow off"><div class="meta"><b>F*CK</b><small>Four radios: not emulated yet</small></div></div>
@@ -590,16 +624,65 @@ for (const g of MAKER_ORDER) $(`drv${g}`).onclick = () => {
   const next = cur === undefined ? true : cur === true ? false : null;   // free -> high -> low -> free
   modWs.send(JSON.stringify({ pin: g, level: next }));
 };
-$('makerplug').onclick = () => {
+const plugToggle = (name) => () => {
   if (!modWs || modWs.readyState !== 1) return;
-  modWs.send(JSON.stringify({ plug: modState && modState.module === 'maker' ? null : 'maker' }));
+  modWs.send(JSON.stringify({ plug: modState && modState.module === name ? null : name }));
 };
+$('makerplug').onclick = plugToggle('maker');
+$('robplug').onclick = plugToggle('robotics');
+const ROB_SENS = [15, 16, 17, 18];
+$('rob-sens').innerHTML = ROB_SENS.map(g => `<button id="rsen${g}" title="IO${g}: free">IO${g}</button>`).join('');
+for (const g of ROB_SENS) $(`rsen${g}`).onclick = () => {
+  if (!modWs || modWs.readyState !== 1 || !modState) return;
+  const cur = modState.driven[String(g)];
+  modWs.send(JSON.stringify({ pin: g, level: cur === undefined ? true : cur === true ? false : null }));
+};
+$('rob-fault').onclick = () => { if (modWs && modWs.readyState === 1) modWs.send(JSON.stringify({ fault: true })); };
+const modLine = (j) => !j.attached ? 'connecting to the emulator…' : j.pending_reset ? 'plugged in: live from the next app start' : 'live';
+function robBar(el, d) {
+  const w = Math.min(100, Math.abs(d)) / 2;
+  el.style.left = (d >= 0 ? 50 : 50 - w) + '%';
+  el.style.width = w + '%';
+}
+function robRender(j) {
+  const on = j.module === 'robotics';
+  $('robview').hidden = !on;
+  $('robplug').textContent = on ? 'Pull out' : 'Plug in';
+  $('robplug').disabled = !modWs || (j.module && !on);
+  if (!on) return;
+  $('robstate').textContent = modLine(j);
+  const r = j.robotics || {};
+  for (const m of ['a', 'b']) {
+    const mm = (r.motors || {})[m] || { duty: 0, brake: 0 };
+    $(`rob-${m}`).textContent = mm.brake > 50 ? 'brake' : `${mm.duty > 0 ? '+' : ''}${mm.duty} %`;
+    robBar($(`rob-${m}bar`), mm.duty);
+  }
+  const sv = r.servo;
+  $('rob-servo').textContent = sv ? `${sv.deg}° (${sv.us} µs)` : 'no pulse';
+  const a = ((sv ? sv.deg : 90) - 90) * Math.PI / 180;
+  $('rob-arm').setAttribute('x2', (60 - 46 * Math.sin(a)).toFixed(1));
+  $('rob-arm').setAttribute('y2', (60 - 46 * Math.cos(a)).toFixed(1));
+  $('rob-arm').style.opacity = sv ? 1 : .35;
+  const st = r.stepper || { steps: 0, rate: 0 };
+  $('rob-step').textContent = `${st.steps} steps` + (st.rate ? ` · ${Math.round(st.rate)}/s` : '');
+  $('rob-wheel').style.transform = `rotate(${(st.steps * 0.9) % 360}deg)`;
+  $('rob-bridge').innerHTML = r.fault ? '<span class="warn">nFAULT low: tripped</span>' : r.awake ? 'awake (nSLEEP high)' : 'asleep (nSLEEP low)';
+  for (const g of ROB_SENS) {
+    const d = j.driven[String(g)], b = $(`rsen${g}`);
+    b.className = d === true ? 'hi' : d === false ? 'lo' : '';
+    b.title = `IO${g}: ${d === true ? 'held high' : d === false ? 'held low' : 'free'}`;
+    b.disabled = !j.attached;
+  }
+  $('rob-fault').disabled = !j.attached;
+}
 function modRender(j) {
   modState = j;
+  robRender(j);
   const on = j.module === 'maker';
   $('makerview').hidden = !on;
   $('makerplug').textContent = on ? 'Pull out' : 'Plug in';
-  $('makerstate').textContent = !on ? '' : !j.attached ? 'connecting to the emulator…' : j.pending_reset ? 'plugged in: live from the next app start' : 'live';
+  $('makerplug').disabled = j.module && !on;
+  $('makerstate').textContent = !on ? '' : modLine(j);
   for (const g of MAKER_ORDER) {
     const v = j.pins[String(g)], d = j.driven[String(g)];
     $(`led${g}`).className = 'led' + (v === true ? ' hi' : v === false ? ' lo' : '');
@@ -611,8 +694,8 @@ function modRender(j) {
   }
 }
 function modConnect() {
-  if (!sid) { if (modWs) { modWs.close(); modWs = null; } modSid = null; $('makerplug').disabled = true; return; }
-  $('makerplug').disabled = false;
+  if (!sid) { if (modWs) { modWs.close(); modWs = null; } modSid = null; $('makerplug').disabled = $('robplug').disabled = true; return; }
+  if (!modState) $('makerplug').disabled = $('robplug').disabled = false;
   if (modWs && modSid === sid && modWs.readyState <= 1) return;
   if (modWs) modWs.close();
   modSid = sid;

@@ -24,10 +24,15 @@ Steps:
                                            does not come back from it, so Wi-Fi and Bluetooth stay down
   {"power_cycle": true}                    off and on again, both chips: a cold boot
   {"install": "slug or app id"}            an app from apps.kode.diy, through the mailbox
-  {"module": "maker"}                      plug the Maker module in (null pulls it out); its pins are live from the
-                                           next chip reset, so install or start the app after it
-  {"set_pin": 8, "level": true}            drive a header GPIO (8 to 21); "level": null lets it go
+  {"module": "maker"}                      plug a module in, "maker" or "robotics" (null pulls it out); its pins are
+                                           live from the next chip reset, so install or start the app after it
+  {"set_pin": 8, "level": true}            drive a header GPIO (8 to 21; on Robotics the sensors, 15 to 18);
+                                           "level": null lets it go
   {"expect_pin": 12, "level": true, "timeout_s": 5}   a header GPIO reaches that level
+  {"expect_motor": "a", "duty": 60, "tolerance": 5, "timeout_s": 5}   Robotics: motor A or B at that duty, -100 to 100
+  {"expect_servo": 90, "tolerance": 3, "timeout_s": 5}  Robotics: the servo's pulse at that angle, 0 to 180
+  {"expect_steps": 50, "timeout_s": 10}    Robotics: the stepper moves at least that many half steps (-50: backwards)
+  {"fault": true}                          Robotics: the H-bridge trips (nFAULT low for 300 ms), as when it overheats
 
 Times are the Dot's own (the emulator runs at about half speed), read from kode-emu's /api/stats.
 Every run also fails on a crash in the console (a panic, an abort, a failed assert, a watchdog).
@@ -326,6 +331,44 @@ class Run:
                     return f"{s['module'] or 'no module'}"
                 await asyncio.sleep(0.25)
             raise StepError("the module did not attach to the emulator")
+        if any(k in s for k in ("expect_motor", "expect_servo", "expect_steps", "fault")):
+            if not self.mods or self.mods.module != "robotics":
+                raise StepError("plug the Robotics module in first: {\"module\": \"robotics\"}")
+            if "fault" in s:
+                try:
+                    await self.mods.fault()
+                except ValueError as e:
+                    raise StepError(str(e))
+                return "nFAULT low for 300 ms"
+            r = self.mods.robot
+            tol = float(s.get("tolerance", 5 if "expect_motor" in s else 3))
+            limit_ms = float(s.get("timeout_s", 5 if "expect_steps" not in s else 10)) * 1000
+            start = await self._sim_ms(http)
+            steps0 = r.steps
+            last = None
+            while True:
+                st = r.state(self.mods.dev.t_ns if self.mods.dev else 0)
+                if "expect_motor" in s:
+                    m = str(s["expect_motor"]).lower()
+                    if m not in ("a", "b"):
+                        raise StepError("expect_motor is \"a\" or \"b\"")
+                    last = st["motors"][m]["duty"]
+                    if abs(last - float(s.get("duty", 0))) <= tol:
+                        return f"motor {m.upper()} at {last:g} %"
+                elif "expect_servo" in s:
+                    last = st["servo"]["deg"] if st["servo"] else None
+                    if last is not None and abs(last - float(s["expect_servo"])) <= tol:
+                        return f"servo at {last:g} degrees ({st['servo']['us']} us)"
+                else:
+                    want = int(s["expect_steps"])
+                    last = r.steps - steps0
+                    if (want >= 0 and last >= want) or (want < 0 and last <= want):
+                        return f"stepper moved {last} half steps"
+                await asyncio.sleep(0.1)
+                if await self._sim_ms(http) - start > limit_ms:
+                    what = ("motor " + str(s["expect_motor"]).upper()) if "expect_motor" in s else \
+                        "the servo" if "expect_servo" in s else "the stepper"
+                    raise StepError(f"{what} did not get there in {limit_ms / 1000:g} s (last: {last})")
         if "set_pin" in s:
             if not self.mods or not self.mods.module:
                 raise StepError("plug a module in first: {\"module\": \"maker\"}")

@@ -18,7 +18,8 @@ Kode - Emu adds the part around it:
 - a page with the Dot, a **Boot** and **Turn off** button, and the **app catalogue of apps.kode.diy**: search it and
   install an app on the Dot in one click;
 - **test scenarios**: steps played on the Dot with a verdict per step and screenshots;
-- the **Maker module** on the header: see the levels your app puts on its GPIOs, and set the ones it reads;
+- the **Maker** and **Robotics modules** on the header: see the levels your app puts on its GPIOs and set the ones it
+  reads, or watch the motors, the servo and a stepper that the Robotics SDK drives;
 - your own `kode-sdk` app: *⚙ Settings* → *Install app (.bin)* on the Dot.
 
 > A community project, built on Kode's own [kode-emu](https://github.com/kodediy/kode-emu).
@@ -211,24 +212,58 @@ with the JSON starts a run, `GET /p4/api/scenario/<dot>/<run>` answers its steps
 
 ## Modules
 
-The **Modules** tab plugs a module into the Dot's top header. The Maker module is emulated: the header's 14 GPIOs on
-sockets, with no chip of its own.
+The **Modules** tab plugs a module into the Dot's top header. Two are emulated, one at a time: Maker and Robotics.
+
+### Maker
+
+The header's 14 GPIOs on sockets, with no chip of its own.
 
 - Each socket's light shows the level the app puts on its GPIO: `kode_pin_write(12, true)` lights IO12.
 - Tap a socket to hold its GPIO high or low (and once more to let it go), as a button or a switch wired to it would:
   `kode_pin_read(8)` reads what you set on IO8.
 - In kode-sdk v0.1.6 a pin is named by its GPIO, 8 to 21, as printed on the case (the docs of v0.1.5 still count
   1 to 14).
-- esp-emu takes a device's pins at the chip's reset, so a module plugged in while the Dot runs is live from the next
-  app start (an app is a firmware of its own, so starting one resets the chip) or the next power cycle.
 
-Scenarios drive it too: `{"module": "maker"}`, `{"set_pin": 8, "level": true}` (`null` lets it go) and
-`{"expect_pin": 12, "level": true, "timeout_s": 3}`.
+### Robotics
+
+What [the Robotics SDK](https://docs.kode.diy/modules/robotics) finds and drives, upright (the chip on the screen
+side), so an app built on it runs unchanged: `robotics_begin()` logs `Robotics on J3, upright`.
+
+- **Found as on the board**: the module's pull-ups on GPIO8, GPIO9 (I2C) and GPIO12 (nFAULT), the bridge's inputs low.
+- **Motors A and B**: read from the AT8833's inputs (A on GPIO20/21, B on GPIO13/14, nSLEEP on GPIO19). The 20 kHz
+  PWM is summed every 100 ms of the Dot's time into a duty, -100 to 100 %, slow and fast decay alike.
+- **Servo**: its pulse on GPIO11, as an angle (500 to 2500 µs is 0 to 180°).
+- **Stepper**: the half steps on both bridges, counted with their direction, and the steps a second. An app starts
+  one with `robotics_stepper_begin()` first.
+- **Sensors**: GPIO15 to GPIO18, held high or low by a tap, as on Maker.
+- **Trip a fault**: nFAULT low for 300 ms, as when the AT8833 overheats; the SDK latches it (`fault: hot`) until
+  `robotics_fault_clear()`.
+- Not emulated: devices on the I2C port, analog levels on the sensor pins, the module turned round.
+
+Tested with the SDK's own examples (`console_actions`, `stepper`) and the catalogue's
+[Motors](https://apps.kode.diy/app/7f62f1c8-d0c3-47ff-86db-dc395dddf3ec) app, which finds the module.
+
+### In scenarios
+
+```text
+{"module": "maker"}                                  plug in "maker" or "robotics"; null pulls it out
+{"set_pin": 8, "level": true}                        hold a pin (Robotics: 15 to 18); null lets it go
+{"expect_pin": 12, "level": true, "timeout_s": 3}
+{"expect_motor": "a", "duty": 60, "tolerance": 5}    Robotics: motor A or B at that duty
+{"expect_servo": 90, "tolerance": 3}                 Robotics: the servo at that angle
+{"expect_steps": 50, "timeout_s": 10}                Robotics: at least 50 half steps (-50: backwards)
+{"fault": true}                                      Robotics: the bridge trips
+```
+
+esp-emu takes a device's pins at the chip's reset, so a module plugged in while the Dot runs is live from the next
+app start (an app is a firmware of its own, so starting one resets the chip) or the next power cycle. Plug the module
+in before you install or start the app. An app comes up a few seconds after that first reset, so wait for one of its
+own lines (`expect_console`) before you type at its console.
 
 How: Kode - Emu registers as one more device on esp-emu's co-simulation bus (`--cosim-tcp`, the bus kode-emu's own
-board of chips is on), claims GPIO 8 to 21 to watch and to drive, and holds every pin low until you or the app say
-otherwise ([server/cosim.py](server/cosim.py), [server/modules.py](server/modules.py)). The other modules (Robotics,
-Mesh, Camera, F*CK) are not emulated yet: they need models of their chips.
+board of chips is on), claims GPIO 8 to 21 to watch and to drive, and holds every pin at what the module puts there
+(low, or Robotics' pull-ups) until you or the app say otherwise ([server/cosim.py](server/cosim.py),
+[server/modules.py](server/modules.py)). Mesh, Camera and F*CK are not emulated yet: they need models of their chips.
 
 ## Settings
 

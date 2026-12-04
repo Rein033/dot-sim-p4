@@ -106,6 +106,45 @@ def decode(msg):
     return out
 
 
+def _fast_level(msg):
+    """A GPIO level message, the one that comes by the ten thousand under PWM, read without the general decoder:
+    field 1 the time, field 3 {1 pin, 2 level}. None when the message is anything else."""
+    if not msg or msg[0] != 0x08:
+        return None
+    t, shift, i = 0, 0, 1
+    while True:
+        b = msg[i]
+        i += 1
+        t |= (b & 0x7F) << shift
+        shift += 7
+        if not b & 0x80:
+            break
+    if i >= len(msg) or msg[i] != 0x1A:
+        return None
+    n = msg[i + 1]
+    inner = msg[i + 2:i + 2 + n]
+    if i + 2 + n != len(msg) or n > 6:
+        return None
+    pin, level, j = 0, False, 0
+    while j < len(inner):
+        tag = inner[j]
+        v, shift, j = 0, 0, j + 1
+        while True:
+            b = inner[j]
+            j += 1
+            v |= (b & 0x7F) << shift
+            shift += 7
+            if not b & 0x80:
+                break
+        if tag == 0x08:
+            pin = v
+        elif tag == 0x10:
+            level = v != 0
+        else:
+            return None
+    return ("level", (pin, level, t))
+
+
 class Device:
     """One connection: one device, as the emulator counts them."""
 
@@ -149,7 +188,8 @@ class Device:
                 return None
             tl = struct.unpack_from("<H", f)[0]
             try:
-                m = decode(f[2 + tl:])
+                body = f[2 + tl:]
+                m = _fast_level(body) or decode(body)
             except (ValueError, IndexError):
                 continue
             if m is None:
